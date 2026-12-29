@@ -10,8 +10,20 @@ from fastapi.responses import Response
 
 from app import clock, db, money
 from app.actors import Problem, can, require
-from app.services import catalog, invoices, letters, mailer, orders, resources, rules, stores
+from app.services import (
+    accounts,
+    catalog,
+    invoices,
+    letters,
+    mailer,
+    orders,
+    recurring,
+    resources,
+    rules,
+    stores,
+)
 from app.web import core
+from app.web.accounts import save_own_prices
 from app.web.core import ConnDep, OfficeDep, OfficeForm, PortalDep
 
 router = APIRouter(prefix="/office")
@@ -22,6 +34,7 @@ def listing(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
     return core.page(
         request, "office/stores.html", tab="stores", view="stores",
         stores=stores.listing(conn, actor), year=clock.today().year,
+        asked=accounts.waiting(conn, actor) if can(actor, "manage") else [],
     )  # fmt: skip
 
 
@@ -42,7 +55,7 @@ def _lists(conn: db.Conn) -> list[db.Row]:
 def add(conn: ConnDep, actor: OfficeDep, form: OfficeForm) -> Response:
     company_id = stores.add(
         conn, actor, name=core.text(form, "name"), contact=core.text(form, "contact"),
-        email=core.text(form, "email"), address=core.text(form, "address"),
+        email=core.text(form, "email"), address=core.text(form, "address"), phone=core.text(form, "phone")[:40],
         price_list_id=core.whole(form, "price_list"), terms_days=core.whole(form, "terms"),
     )  # fmt: skip
     return core.go(f"/office/stores/{company_id}", "Store added.")
@@ -67,6 +80,7 @@ def one(request: Request, conn: ConnDep, actor: OfficeDep, company_id: int) -> R
         contacts=stores.contacts(conn, actor, company_id), key=secrets.token_hex(12),
         sizes=db.rows(conn, "SELECT * FROM sizes ORDER BY sort"), year=clock.today().year,
         recent=orders.history(conn, actor, company_id, 6),
+        repeats=recurring.listing(conn, actor, company_id), every=recurring.EVERY,
         late=invoices.days_late(conn, company_id) if can(actor, "see_money") else 0,
     )  # fmt: skip
 
@@ -85,7 +99,8 @@ def terms(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) ->
 @router.post("/stores/{company_id}/details")
 def details(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) -> Response:
     stores.change(
-        conn, actor, company_id, billing_address=core.text(form, "billing_address")[:500],
+        conn, actor, company_id, name=core.text(form, "name")[:100],
+        billing_address=core.text(form, "billing_address")[:500],
         cert_number=core.text(form, "cert_number")[:40], note=core.text(form, "note")[:1000],
         cert_year=core.whole(form, "cert_year") if core.text(form, "cert_year") else None,
         active=int(core.text(form, "active") == "1"),
@@ -96,12 +111,7 @@ def details(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) 
 @router.post("/stores/{company_id}/prices")
 def own_prices(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) -> Response:
     with db.tx(conn):
-        for size in db.rows(conn, "SELECT id, name FROM sizes"):
-            choice, amount = core.text(form, f"c{size['id']}"), core.text(form, f"a{size['id']}")
-            if choice == "own" and not amount:
-                raise Problem(f"Type a price for {size['name']}.")
-            cents = money.parse(amount) if choice == "own" else None
-            stores.set_own_price(conn, actor, company_id, size["id"], choice, cents)
+        save_own_prices(conn, actor, form, company_id)
     return core.go(f"/office/stores/{company_id}", "Prices saved.")
 
 
@@ -137,6 +147,7 @@ def add_person(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: in
         conn, actor, company_id, core.text(form, "name")[:80], core.text(form, "email"),
         can_sign_in=core.text(form, "can_sign_in") == "1",
         gets_invoices=core.text(form, "gets_invoices") == "1",
+        phone=core.text(form, "phone")[:40],
     )  # fmt: skip
     return core.go(f"/office/stores/{company_id}", "Added.")
 

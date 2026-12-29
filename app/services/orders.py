@@ -80,7 +80,20 @@ def _product_name(conn: db.Conn, product_id: int) -> str:
     return str(row["label"]) if row else "An item"
 
 
-def _check(conn: db.Conn, actor: Actor, request: Request, *, skip_order: int = 0) -> Quote:
+def check_minimum(conn: db.Conn, result: Quote, *, office: bool = False) -> None:
+    minimum = rules.get(conn, "min_cases")
+    if not result.lines or (not office and result.cases < minimum):
+        raise Problem(f"The smallest order is {minimum} case{'s' if minimum != 1 else ''}.")
+
+
+def _check(
+    conn: db.Conn,
+    actor: Actor,
+    request: Request,
+    *,
+    skip_order: int = 0,
+    from_store: bool = False,
+) -> Quote:
     """Every rule an order has to meet, in one place."""
     company = stores.get(conn, actor, request.company_id)
     if not company["active"]:
@@ -95,9 +108,7 @@ def _check(conn: db.Conn, actor: Actor, request: Request, *, skip_order: int = 0
     result = quote(conn, request.company_id, request.cart, skip_order=skip_order)
     if result.missing:
         raise Problem(f"Not available right now: {', '.join(result.missing)}.")
-    minimum = rules.get(conn, "min_cases")
-    if not result.lines or (actor.kind == "store" and result.cases < minimum):
-        raise Problem(f"The smallest order is {minimum} case{'s' if minimum != 1 else ''}.")
+    check_minimum(conn, result, office=actor.kind != "store" and not from_store)
     _check_batches(result, request.deliver_on)
     return result
 
@@ -116,19 +127,31 @@ def _check_batches(result: Quote, deliver_on: date) -> None:
             raise Problem(f"Only {offer.ounces_left // 16} lb of {offer.flavor} is left.")
 
 
-def place(conn: db.Conn, actor: Actor, request: Request, *, draft: bool = False) -> int:
+def place(
+    conn: db.Conn,
+    actor: Actor,
+    request: Request,
+    *,
+    draft: bool = False,
+    recurring_id: int | None = None,
+) -> int:
     """Save an order. Sending the same form twice gives back the first order."""
-    if actor.kind != "store":
+    if actor.kind != "store" and not (actor.kind == "system" and recurring_id):
         require(actor, "enter_orders")
     if len(request.submit_key) < 16:
+        raise Problem("Please reload the page and try again.")
+    # These keys can be guessed, so a form can't be allowed to use one up first.
+    if request.submit_key.startswith("recurring-") and not recurring_id:
         raise Problem("Please reload the page and try again.")
     with db.tx(conn):
         same = db.one(conn, "SELECT * FROM orders WHERE submit_key = ?", request.submit_key)
         if same:
             scope(actor, same["company_id"])
             return int(same["id"])
-        checked = _check(conn, actor, request)
+        checked = _check(conn, actor, request, from_store=bool(recurring_id))
         source = actor.kind if actor.kind in {"store", "assistant"} else "office"
+        if recurring_id:
+            source = "store"
         order_id = db.insert(
             conn,
             "orders",
@@ -180,7 +203,11 @@ def get(conn: db.Conn, actor: Actor, order_id: int) -> db.Row:
         conn,
         "SELECT o.*, c.name company, c.terms_days, c.trusted, c.limit_cents, l.name location,"
         " l.address, l.delivery_note, l.method, i.id invoice_id, i.number, i.status bill_status,"
-        " i.balance_cents, i.due_on, i.pay_link, i.problem, i.paid_at"
+        " i.balance_cents, i.due_on, i.pay_link, i.problem, i.paid_at, i.released_at,"
+        " (SELECT r.id FROM recurring_days d JOIN recurring r ON r.id = d.recurring_id"
+        "   WHERE d.order_id = o.id) recurring_id,"
+        " (SELECT r.name FROM recurring_days d JOIN recurring r ON r.id = d.recurring_id"
+        "   WHERE d.order_id = o.id) recurring_name"
         " FROM orders o JOIN companies c ON c.id = o.company_id"
         " JOIN locations l ON l.id = o.location_id LEFT JOIN invoices i ON i.order_id = o.id"
         " WHERE o.id = ?",

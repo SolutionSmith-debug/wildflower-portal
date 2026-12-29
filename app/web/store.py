@@ -12,7 +12,18 @@ from fastapi.responses import FileResponse, Response
 from app import clock, db
 from app.actors import Actor, NotFound, Problem
 from app.integrations.books import BooksError
-from app.services import invoices, orders, papers, payments, people, reports, resources
+from app.services import (
+    calendar,
+    invoices,
+    orders,
+    papers,
+    payments,
+    people,
+    recurring,
+    reports,
+    resources,
+    stores,
+)
 from app.web import core, order_form
 from app.web.core import ConnDep, PortalDep, StoreDep, StoreForm
 
@@ -77,6 +88,30 @@ def sign_out(request: Request, conn: ConnDep, _form: StoreForm) -> Response:
 
 
 @router.get("")
+def home(request: Request, conn: ConnDep, actor: StoreDep) -> Response:
+    company_id = company_of(actor)
+    ahead = [one for one in recurring.listing(conn, actor, company_id) if one.row["status"] == "on"]
+    past = orders.history(conn, actor, company_id, 40)
+    waiting = recurring.waiting(ahead)
+    hour = clock.local_now().hour
+    return core.page(
+        request, "store/home.html", tab="home", company=stores.get(conn, actor, company_id),
+        greeting="Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening",
+        today=clock.today(), waiting=waiting, alone=[one for one in ahead if one.goes_alone],
+        next=ahead[0] if ahead else None, missed=recurring.last_missed(conn, actor, company_id),
+        coming=[
+            row for row in past
+            if row["status"] in {"submitted", "approved"} and not row["delivered_at"]
+        ],
+        last=next((row for row in past if row["delivered_at"]), None),
+        first_day=calendar.upcoming(conn, 1)[0], progress=reports.progress,
+        bills=[
+            row for row in invoices.for_store(conn, actor, company_id) if row["status"] == "open"
+        ],
+    )  # fmt: skip
+
+
+@router.get("/order")
 def order_page(request: Request, conn: ConnDep, actor: StoreDep) -> Response:
     return _order_page(request, conn, actor)
 
@@ -84,7 +119,7 @@ def order_page(request: Request, conn: ConnDep, actor: StoreDep) -> Response:
 def _order_page(
     request: Request, conn: db.Conn, actor: Actor, status: int = 200, **changes: Any
 ) -> Response:
-    company_id = _company(actor)
+    company_id = company_of(actor)
     recent = [row for row in orders.history(conn, actor, company_id, 10) if row["cents"]]
     last = next((row for row in recent if row["status"] in {"approved", "submitted"}), None)
     values = order_form.values(
@@ -95,7 +130,7 @@ def _order_page(
     )
 
 
-def _company(actor: Actor) -> int:
+def company_of(actor: Actor) -> int:
     if actor.company_id is None:
         raise NotFound
     return actor.company_id
@@ -107,7 +142,7 @@ def send_order(
 ) -> Response:
     try:
         people.throttle(conn, f"order:{actor.company_id}", 30, timedelta(hours=1))
-        order_id = orders.place(conn, actor, order_form.read(form, _company(actor)))
+        order_id = orders.place(conn, actor, order_form.read(form, company_of(actor)))
     except Problem as problem:
         typed, cart = order_form.kept(form), core.cart(form)
         again = core.text(form, "again")
@@ -115,6 +150,10 @@ def send_order(
             return _again(request, conn, actor, int(again), 422, str(problem), typed)
         return _order_page(request, conn, actor, 422, problem=str(problem), cart=cart, typed=typed)
     core.kick(request, tasks)
+    if core.text(form, "repeat") == "1":
+        return core.go(
+            f"/store/recurring/new?order={order_id}", "Your order is in. Now set up the repeat."
+        )
     return core.go(f"/store/orders/{order_id}", "Thank you! Your order is in.")
 
 
@@ -141,7 +180,7 @@ def _again(
 
 @router.get("/orders")
 def my_orders(request: Request, conn: ConnDep, actor: StoreDep) -> Response:
-    found = orders.history(conn, actor, _company(actor))
+    found = orders.history(conn, actor, company_of(actor))
     return core.page(
         request, "store/orders.html", tab="orders", orders=found, progress=reports.progress,
         today=clock.today().isoformat(),
@@ -191,12 +230,37 @@ def pdf(content: bytes, name: str) -> Response:
     return Response(content, media_type="application/pdf", headers=headers)
 
 
+@router.get("/invoices")
+def my_invoices(request: Request, conn: ConnDep, actor: StoreDep) -> Response:
+    found = invoices.for_store(conn, actor, company_of(actor))
+    return core.page(
+        request, "store/invoices.html", tab="invoices", today=clock.today().isoformat(),
+        open=[row for row in found if row["status"] == "open"],
+        paid=[row for row in found if row["status"] == "paid"],
+    )  # fmt: skip
+
+
 @router.get("/invoices/{invoice_id}.pdf")
 def invoice_pdf(conn: ConnDep, actor: StoreDep, invoice_id: int) -> Response:
     bill = invoices.get(conn, actor, invoice_id)
     if not bill["number"]:
         raise NotFound
     return pdf(papers.invoice_pdf(conn, invoice_id), f"Invoice {bill['number']}.pdf")
+
+
+@router.get("/invoices/{invoice_id}")
+def one_invoice(
+    request: Request, conn: ConnDep, actor: StoreDep, invoice_id: int, tasks: BackgroundTasks
+) -> Response:
+    bill = invoices.get(conn, actor, invoice_id)
+    if not bill["number"] or bill["status"] not in {"open", "paid"}:
+        raise NotFound
+    if bill["status"] == "open":
+        tasks.add_task(_look_for_payment, core.portal(request), invoice_id)
+    return core.page(
+        request, "store/one_invoice.html", tab="invoices", bill=bill, today=clock.today(),
+        lines=orders.lines(conn, bill["order_id"]), payments=payments.for_invoice(conn, invoice_id),
+    )  # fmt: skip
 
 
 @router.get("/receipts/{payment_id}.pdf")

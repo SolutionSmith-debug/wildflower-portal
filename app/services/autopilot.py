@@ -8,7 +8,17 @@ from datetime import date
 from app import clock, db
 from app.actors import SYSTEM
 from app.integrations.books import BooksBusy
-from app.services import invoices, jobs, letters, mailer, orders, payments, reports, rules
+from app.services import (
+    invoices,
+    jobs,
+    letters,
+    mailer,
+    orders,
+    payments,
+    recurring,
+    reports,
+    rules,
+)
 
 log = logging.getLogger("portal.autopilot")
 
@@ -33,6 +43,7 @@ def check_payments(conn: db.Conn, tools: jobs.Tools) -> None:
 
 def daily(conn: db.Conn, tools: jobs.Tools) -> None:
     """Called often, but each email has a key that only lets it through once."""
+    recurring.tick(conn, tools)
     hour = clock.local_now().hour
     if hour >= 6:
         _summary(conn, tools)

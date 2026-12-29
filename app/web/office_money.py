@@ -22,7 +22,7 @@ router = APIRouter(prefix="/office")
 def owed(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
     return core.page(
         request, "office/owed.html", tab="money", view="owed", owed=reports.owed(conn, actor),
-        bills=invoices.open_list(conn, actor),
+        bills=invoices.open_list(conn, actor), unsent=invoices.unsent(conn, actor),
     )  # fmt: skip
 
 
@@ -33,6 +33,48 @@ def sales(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
         months=reports.sales_by_month(conn, actor), sellers=reports.best_sellers(conn, actor),
         quiet=reports.quiet_stores(conn, actor),
     )  # fmt: skip
+
+
+@router.get("/money/send")
+def send_page(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
+    return core.page(
+        request, "office/send.html", tab="money", bills=invoices.unsent(conn, actor)
+    )  # fmt: skip
+
+
+@router.post("/money/send")
+def send_several(
+    request: Request, conn: ConnDep, actor: OfficeDep, form: OfficeForm, tasks: BackgroundTasks
+) -> Response:
+    picked = [
+        int(name[1:]) for name in form
+        if name.startswith("i") and name[1:].isascii() and name[1:].isdigit() and len(name) < 12
+    ]  # fmt: skip
+    if not picked:
+        raise Problem("Pick at least one invoice.")
+    sent = invoices.send(conn, actor, picked)
+    core.kick(request, tasks)
+    words = "1 invoice is on its way." if sent == 1 else f"{sent} invoices are on their way."
+    return core.go("/office/money", words)
+
+
+@router.post("/money/{invoice_id}/send")
+def send_one(
+    request: Request, conn: ConnDep, actor: OfficeDep, form: OfficeForm, invoice_id: int,
+    tasks: BackgroundTasks,
+) -> Response:  # fmt: skip
+    """Send it, or send it again. A second press of the same button does nothing."""
+    if invoices.get(conn, actor, invoice_id)["released_at"]:
+        invoices.send_again(conn, actor, invoice_id, core.text(form, "key"))
+    else:
+        invoices.send(conn, actor, [invoice_id])
+    core.kick(request, tasks)
+    return core.go(f"/office/money/{invoice_id}", "The invoice is on its way.")
+
+
+@router.get("/money/{invoice_id}/look")
+def preview(request: Request, conn: ConnDep, actor: OfficeDep, invoice_id: int) -> Response:
+    return core.letter(request, invoices.preview(conn, actor, invoice_id).html)
 
 
 @router.get("/money/{invoice_id}")
@@ -115,6 +157,11 @@ def email(request: Request, conn: ConnDep, actor: OfficeDep, email_id: int) -> R
     found = mailer.get(conn, actor, email_id)
     to = json.loads(found["recipients"])
     return core.page(request, "office/email.html", tab="today", email=found, to=to)
+
+
+@router.get("/emails/{email_id}/look")
+def email_look(request: Request, conn: ConnDep, actor: OfficeDep, email_id: int) -> Response:
+    return core.letter(request, mailer.get(conn, actor, email_id)["html"])
 
 
 @router.post("/emails/{email_id}/send")

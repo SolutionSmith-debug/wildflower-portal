@@ -1,0 +1,8 @@
+{% extends 'store/base.html' %}
+{% block title %}Send without approval{% endblock %}
+{% block store %}{{ m.back('/store/recurring/' ~ one.row.id, one.row.name) }}
+<h1 class="t1">Send every order without your approval?</h1><p class="sub">{{ one.row.name }}, {{ every | lower }}, to {{ one.row.location }}.</p>
+<div class="gap">{{ m.quote_lines(usual) }}</div>
+{% if usual.missing %}<p class="note wait">Not available right now: {{ usual.missing | join(', ') }}. Change the order first.</p>{% endif %}
+<div class="grp pad gap"><ul class="plain-list"><li>Orders go by themselves, starting with {{ one.day | day }}.</li><li>You get an invoice for each one.</li><li>You can still change or skip any order until {{ one.order_by | day }}, and by the same day of notice after that.</li><li>If a price goes up or something runs out, we ask you first.</li><li>You can go back to approving each one at any time.</li></ul></div>
+<div class="stack">{% if not usual.missing and one.row.status == 'on' %}{{ m.press('/store/recurring/' ~ one.row.id ~ '/alone', 'Yes, send every order', csrf, 'danger wide', {'seen': usual.cents}) }}{% endif %}<a class="btn wide" href="/store/recurring/{{ one.row.id }}">No, keep asking me</a></div>{% endblock %}

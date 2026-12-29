@@ -20,13 +20,15 @@ AUTOPILOT: dict[str, tuple[str, str, str]] = {
         "Only for trusted stores, and only under each store’s limit",
         AUTO,
     ),
-    "invoice": ("Send the invoice", "As soon as an order is approved", AUTO),
+    "invoice": ("Send the invoice", "When an order is approved. Otherwise you press Send", ASK),
+    "recurring": ("Recurring orders", "Asks the store to approve each one", AUTO),
     "receipt": ("Send the receipt", "As soon as the payment is confirmed", AUTO),
     "reminder1": ("First reminder", "A set number of days after the due date", AUTO),
     "reminder2": ("Second reminder", "If the invoice is still unpaid later on", ASK),
     "statement": ("Monthly statements", "On the 1st, to stores with an open balance", OFF),
     "certificate": ("Certificate requests", "Each January, to stores with last year’s", ASK),
     "delivered": ("Delivery note", "When a stop is ticked off", AUTO),
+    "request": ("Account requests", "Emails you when a store asks for an account", AUTO),
     "summary": ("Morning summary", "6 am, to the owner", AUTO),
 }
 
@@ -46,6 +48,7 @@ DEFAULTS: dict[str, Any] = {
     "reminder1_days": 7,
     "reminder2_days": 14,
     "hold_days_late": 30,
+    "recurring_ask_days": 5,
     "assistant_enabled": False,
     **{f"auto_{step}": spec[2] for step, spec in AUTOPILOT.items()},
 }
@@ -58,6 +61,7 @@ _RANGES = {
     "reminder1_days": (1, 60),
     "reminder2_days": (2, 120),
     "hold_days_late": (1, 365),
+    "recurring_ask_days": (1, 14),
 }
 
 

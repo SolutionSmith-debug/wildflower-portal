@@ -17,14 +17,21 @@
 {% endfor %}
 {% endmacro %}
 
-{% macro delivery(days, locations, typed, late_day='') %}
-<div class="grp pad fields">
-<label class="field"><span>Delivery</span><select name="deliver_on">
+{% macro day_field(days, typed, late_day='', label='Delivery') %}
+<label class="field"><span>{{ label }}</span><select name="deliver_on">
 {% if late_day and late_day not in days | map(attribute='day') | map('string') | list %}<option value="{{ late_day }}" selected>{{ late_day | day }}</option>{% endif %}
 {% for option in days %}<option value="{{ option.day }}" {% if typed.deliver_on == option.day | string %}selected{% endif %}>{{ option.day | day }}</option>{% endfor %}</select>{% if days %}<small>For {{ days[0].day | md }}, order by {{ days[0].order_by | md }}.</small>{% endif %}</label>
+{% endmacro %}
+
+{% macro where(locations, typed) %}
 {% if locations | length == 1 %}<input type="hidden" name="location" value="{{ locations[0].id }}"><p class="sub">To {{ locations[0].name }}, {{ locations[0].address }}</p>
 {% else %}<label class="field"><span>Where to</span><select name="location" required><option value="">Pick a location</option>
 {% for place in locations %}<option value="{{ place.id }}" {% if typed.location == place.id | string %}selected{% endif %}>{{ place.name }}, {{ place.address }}</option>{% endfor %}</select></label>{% endif %}
+{% endmacro %}
+
+{% macro delivery(days, locations, typed, late_day='') %}
+<div class="grp pad fields">
+{{ day_field(days, typed, late_day) }}{{ where(locations, typed) }}
 <details {% if typed.po_number or typed.note %}open{% endif %}><summary>Add a PO number or note</summary>
 {{ m.field('PO number', 'po_number', typed.po_number or '', extra='maxlength="60"') }}
 {{ m.area('Note', 'note', typed.note or '', rows=2) }}</details></div>

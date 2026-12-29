@@ -116,6 +116,16 @@ def _add_lookups(server: MCPServer[Any], portal: core.Portal) -> None:
         """Pounds of each flavor needed for the next delivery day."""
         return _run(portal, assist.bake_list)
 
+    @server.tool(annotations=LOOK)
+    def recurring_orders() -> list[dict[str, Any]]:
+        """Stores' recurring orders: next delivery, total, and whether the store must approve."""
+        return _run(portal, assist.recurring_orders)
+
+    @server.tool(annotations=LOOK)
+    def baking_ahead() -> list[dict[str, Any]]:
+        """Pounds to bake for the next four delivery days, from surest to least sure."""
+        return _run(portal, assist.baking_ahead)
+
 
 def _add_drafts(server: MCPServer[Any], portal: core.Portal) -> None:
     @server.tool(annotations=DRAFT)

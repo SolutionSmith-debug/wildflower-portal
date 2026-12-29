@@ -1,9 +1,14 @@
 {% extends 'office/base.html' %}{% from 'office/orders_nav.html' import nav, day_pick %}
 {% block title %}Bake list{% endblock %}
+{% block width %}wide{% endblock %}
 {% block content %}{{ nav(view, m) }}{{ day_pick(days, day, '/office/orders/bake') }}
-<h2 class="t2">For {{ day | day }}</h2>
+<div class="cols"><section><h2 class="t2 sec">For {{ day | day }}</h2>
 {% if lists.approved %}{% set most = lists.approved[0][1] %}<div class="grp pad gap">{% for name, ounces in lists.approved %}<div class="brow"><span>{{ name }}</span><svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ (ounces / most * 100) | round(1) }}" height="14" rx="2"/></svg><b>{{ ounces | lb }}</b></div>{% endfor %}
 <div class="brow whole"><b>All of it</b><span></span><b>{{ lists.approved | sum(attribute=1) | lb }}</b></div></div>
 {% else %}<p class="sub">Nothing approved for this day yet.</p>{% endif %}
 {% if lists.submitted %}<h2 class="t2 sec">Not approved yet</h2><div class="grp pad ghost">{% for name, ounces in lists.submitted %}<div class="brow"><span>{{ name }}</span><span></span><b>{{ ounces | lb }}</b></div>{% endfor %}</div>{% endif %}
-{% if pack %}<h2 class="t2 sec">Cases to pack</h2>{% for size, items in pack | groupby('size') %}<div class="grp gap"><div class="row head"><span class="main"><b>{{ size }}</b></span><span class="amt">{{ items | sum(attribute='cases') }}</span></div>{% for item in items %}<div class="row"><span class="main">{{ item.flavor }}</span><span class="amt">{{ item.cases }}</span></div>{% endfor %}</div>{% endfor %}{% endif %}{% endblock %}
+</section><section>{% if ahead | sum(attribute='total') %}{% set top = ahead | map(attribute='total') | max %}<h2 class="t2 sec">The next {{ ahead | length }} deliveries</h2><div class="grp pad">{% for week in ahead %}<div class="wk"><p class="spread"><b>{{ week.day | md }}</b><b>{{ week.total | lb }}</b></p>
+<svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true">{% set x = namespace(at=0) %}{% for key in ['approved', 'yours', 'alone', 'hoped'] %}{% set w = week[key] / top * 100 %}{% if w %}<rect class="{{ key }}" x="{{ x.at | round(2) }}" width="{{ [w - 0.6, 0.4] | max | round(2) }}" height="14"/>{% endif %}{% set x.at = x.at + w %}{% endfor %}</svg>
+<p class="sub sm">{% set said = [] %}{% for key, words in [('approved', 'approved'), ('yours', 'waiting for you'), ('alone', 'goes by itself'), ('hoped', 'if stores approve')] if week[key] %}{{ said.append((week[key] | lb) ~ ' ' ~ words) or '' }}{% endfor %}{{ said | join(', ') or 'Nothing yet' }}</p></div>{% endfor %}
+<p class="wkkey"><span><i class="approved"></i>Approved</span><span><i class="yours"></i>Waiting for you</span><span><i class="alone"></i>Goes by itself</span><span><i class="hoped"></i>If stores approve</span></p></div>{% endif %}
+{% if pack %}<h2 class="t2 sec">Cases to pack</h2>{% for size, items in pack | groupby('size') %}<div class="grp gap"><div class="row head"><span class="main"><b>{{ size }}</b></span><span class="amt">{{ items | sum(attribute='cases') }}</span></div>{% for item in items %}<div class="row"><span class="main">{{ item.flavor }}</span><span class="amt">{{ item.cases }}</span></div>{% endfor %}</div>{% endfor %}{% endif %}</section></div>{% endblock %}

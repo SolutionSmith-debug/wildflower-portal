@@ -12,13 +12,13 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from app import clock, config, db, demo, loading
+from app import clock, config, db, demo, loading, trial
 from app.actors import Problem
 from app.integrations.books import Bill, BillLine, BooksError
 from app.services import people
 from app.services.connection import Connection
 
-FOLDERS = ("photos", "resources")
+FOLDERS = ("email", "photos", "resources")
 
 
 def _open(settings: config.Config) -> db.Conn:
@@ -100,6 +100,10 @@ def check_books() -> None:
         raise Problem("Something above needs a look before going live.")
 
 
+def try_quickbooks(new_keys: bool) -> None:
+    trial.run(check_books, new_keys=new_keys)
+
+
 def fill_demo() -> None:
     settings = config.load()
     if not settings.demo:
@@ -177,6 +181,9 @@ def main(words: list[str] | None = None) -> int:
     adding.add_argument("--role", default="owner", choices=["owner", "operator", "staff"])
     commands.add_parser("new-link", help="for a new or lost phone").add_argument("email")
     commands.add_parser("check-books", help="test the QuickBooks steps on a sandbox company")
+    commands.add_parser(
+        "try-quickbooks", help="connect an Intuit practice company on this computer"
+    ).add_argument("--new-keys", action="store_true")
     commands.add_parser("demo", help="fill a practice copy with made-up stores")
     commands.add_parser("backup", help="save everything to one file").add_argument(
         "folder", type=Path
@@ -185,7 +192,8 @@ def main(words: list[str] | None = None) -> int:
     given = vars(parser.parse_args(words))
     actions: dict[str, Callable[..., object]] = {
         "new-secret": new_secret, "setup": setup, "add-user": add_user, "new-link": new_link,
-        "demo": fill_demo, "check-books": check_books, "backup": backup, "restore": restore,
+        "demo": fill_demo, "check-books": check_books, "try-quickbooks": try_quickbooks,
+        "backup": backup, "restore": restore,
     }  # fmt: skip
     try:
         actions[given.pop("command")](**given)

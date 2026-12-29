@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Ask for an account{% endblock %}{% block body %}door{% endblock %}
+{% block content %}<form class="card" method="post" action="/store/ask">
+{% if has_logo %}<img class="logo tall" src="/brand/logo" alt="{{ business.business_name }}">{% else %}{{ m.petals('all', 72) }}{% endif %}
+<h1 class="t1">Ask for a wholesale account</h1><p class="sub">Tell us about your store. We’ll look it over and email you.</p>
+{{ m.field('Store name', 'store', typed.store or '', extra='required maxlength="100" autocomplete="organization"') }}
+{{ m.field('Your name', 'contact', typed.contact or '', extra='required maxlength="80" autocomplete="name"') }}
+{{ m.field('Email', 'email', typed.email or '', 'email', 'You’ll sign in with it, and invoices go there.', 'required maxlength="200" autocomplete="email"') }}
+{{ m.field('Phone', 'phone', typed.phone or '', 'tel', extra='required maxlength="40" autocomplete="tel"') }}
+{{ m.area('Delivery address', 'address', typed.address or '', rows=2) }}
+{{ m.field('Resale certificate number', 'cert_number', typed.cert_number or '', hint='If you have it handy.', extra='maxlength="40"') }}
+{{ m.field('Certificate year', 'cert_year', typed.cert_year or '', extra='inputmode="numeric" maxlength="4"') }}
+{{ m.area('Anything else?', 'message', typed.message or '', rows=2) }}
+<label class="trap" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+<button class="btn go wide">Send</button><p class="sub">Already have an account? <a href="/store/sign-in">Sign in</a></p></form>{% endblock %}

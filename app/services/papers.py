@@ -13,7 +13,7 @@ from app.actors import SYSTEM
 from app.services import invoices, rules
 
 FONTS = Path(__file__).parent.parent / "static" / "fonts"
-PURPLE, INK, GRAY, LINE = (141, 49, 146), (30, 24, 34), (102, 95, 108), (222, 214, 228)
+PURPLE, INK, GRAY, LINE = (141, 49, 146), (83, 55, 32), (117, 96, 79), (226, 219, 205)
 _logo: Path | None = None
 
 

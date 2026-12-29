@@ -11,7 +11,18 @@ from app.actors import Actor
 from app.config import Config
 from app.integrations.mail import FolderMail
 from app.integrations.practice_books import PracticeBooks
-from app.services import autopilot, calendar, catalog, orders, people, stores
+from app.services import (
+    accounts,
+    autopilot,
+    calendar,
+    catalog,
+    invoices,
+    letters,
+    orders,
+    people,
+    recurring,
+    stores,
+)
 from app.services.connection import Connection
 from app.services.jobs import Tools
 
@@ -48,6 +59,7 @@ def fill(conn: db.Conn, config: Config) -> None:
     for name, role in (("Sample Owner", "owner"), ("Sample Helper", "staff")):
         email = f"{role}@wildflower.example"
         people.add_user(conn, people.SYSTEM_SETUP, name, email, role)
+    letters.use_pictures(config.base_url, config.data_dir)
     books = Connection(config).books(conn)
     assert isinstance(books, PracticeBooks)
     tools = Tools(config, books, FolderMail(config.data_dir / "sent-mail"))
@@ -72,6 +84,7 @@ def _one_day(conn: db.Conn, tools: Tools, books: PracticeBooks, days_ago: int) -
             _order(conn, company, _picker(days_ago * 100 + company["id"]))
     _approve_waiting(conn)
     _deliver(conn)
+    invoices.send(conn, OWNER, [row["id"] for row in invoices.unsent(conn, OWNER)])
     autopilot.work(conn, tools)
     _pay(conn, books)
     autopilot.check_payments(conn, tools)
@@ -144,4 +157,45 @@ def _today(conn: db.Conn, tools: Tools) -> None:
         company = db.one(conn, "SELECT * FROM companies WHERE name = ?", name)
         assert company is not None
         _order(conn, company, _picker(name))
+    _repeat(conn, "Marigold Market", "Main shop weekly", 1, alone=False)
+    _repeat(conn, "Poppy Lane Deli", "Deli weekly", 1, alone=False)
+    _repeat(conn, "Foxglove Hotel", "Breakfast buffet", 2, alone=True)
+    accounts.save(
+        conn,
+        tools.config.base_url,
+        accounts.checked(
+            accounts.Ask(
+                "Daisy Corner Store",
+                "Quinn",
+                "quinn@daisycorner.example",
+                "555-0142",
+                "27 Invented Road, Sampletown",
+                "TEST-006",
+                clock.today().year,
+                "We’d like to start with two flavors.",
+            )
+        ),
+    )
+    autopilot.daily(conn, tools)
     autopilot.work(conn, tools)
+
+
+def _repeat(conn: db.Conn, store: str, name: str, weeks: int, *, alone: bool) -> None:
+    company = db.value(conn, "SELECT id FROM companies WHERE name = ?", store)
+    buyer = stores.contacts(conn, OWNER, company)[0]
+    actor = Actor("store", buyer["name"], buyer["id"], company)
+    offers = [offer for offer in catalog.offers(conn, company).values() if not offer.batch_id]
+    found = recurring.set_up(
+        conn,
+        actor,
+        recurring.Plan(
+            name=name,
+            location_id=stores.locations(conn, actor, company)[0]["id"],
+            every_weeks=weeks,
+            next_on=calendar.upcoming(conn, 1)[0].day,
+            cart={offer.product_id: 1 for offer in offers[:3]},
+        ),
+    )
+    if alone:
+        cents = recurring.look(conn, recurring.get(conn, actor, found)).quote.cents
+        recurring.let_go_alone(conn, actor, found, True, cents)

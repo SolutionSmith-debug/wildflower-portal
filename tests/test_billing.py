@@ -236,7 +236,7 @@ def test_statements_and_certificates(world):
 def test_turned_off_means_off(world):
     rules.save(
         world.conn, world.owner,
-        {f"auto_{step}": "off" for step in rules.AUTOPILOT if step != "approve"},
+        {f"auto_{step}": "off" for step in rules.AUTOPILOT if step not in {"approve", "invoice"}},
     )  # fmt: skip
     bill = world.billed("Poppy Lane Deli")
     world.clock.forward(days=60)
@@ -244,20 +244,22 @@ def test_turned_off_means_off(world):
     world.books.pay(bill["books_id"], bill["total_cents"], "Card", clock.today())
     world.sync()
     autopilot.delivered(world.conn, bill["order_id"])
-    assert not world.mail.sent and not db.rows(world.conn, "SELECT 1 FROM emails")
+    assert [row["kind"] for row in db.rows(world.conn, "SELECT kind FROM emails")] == ["invoice"]
 
 
-def test_ask_first_holds_everything(world):
-    rules.save(world.conn, world.owner, {"auto_invoice": "ask"})
-    world.billed()
-    assert not world.mail.sent
-    email = one(world, "SELECT * FROM emails")
+def test_ask_first_holds_the_email(world):
+    rules.save(world.conn, world.owner, {"auto_receipt": "ask"})
+    bill = world.billed()
+    world.books.pay(bill["books_id"], 8200, "Card", clock.today())
+    world.sync()
+    assert len(world.mail.sent) == 1
+    email = one(world, "SELECT * FROM emails WHERE state = 'held'")
     for who in (world.staff, world.operator):
         with pytest.raises(NotAllowed):
             mailer.release(world.conn, who, email["id"])
     mailer.release(world.conn, world.owner, email["id"])
     world.work()
-    assert len(world.mail.sent) == 1
+    assert len(world.mail.sent) == 2
 
 
 def test_mail_that_could_not_be_sent_tries_again(world):

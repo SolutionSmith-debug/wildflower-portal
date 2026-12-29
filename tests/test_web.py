@@ -60,7 +60,11 @@ def test_signed_out_visitors_see_nothing(app, world):
             or "/link/{token}" in path
         ):
             continue
-        if "/join/" in path or "/passkey/" in path or path == "/store/check-email":
+        if (
+            "/join/" in path
+            or "/passkey/" in path
+            or path in {"/store/check-email", "/store/ask", "/store/asked"}
+        ):
             continue
         address = re.sub(r"\{\w+\}", "1", path)
         for method in methods - {"HEAD"}:
@@ -222,7 +226,7 @@ def test_settings_forms_save(world, office):
     office.post("/office/settings/autopilot", page, **{
         "approve": "ask", "invoice": "auto", "receipt": "auto", "reminder1": "auto",
         "reminder2": "ask", "statement": "off", "certificate": "ask", "delivered": "auto",
-        "summary": "auto"})  # fmt: skip
+        "summary": "auto", "recurring": "auto", "request": "auto"})  # fmt: skip
     from app.services import rules
 
     assert rules.mode(world.conn, "approve") == "ask"

@@ -1,8 +1,12 @@
 {% extends 'base.html' %}
-{% block body %}store{% endblock %}
-{% block content %}
+{% block body %}app store{% endblock %}
+{% block shell %}
+<nav class="tabs" aria-label="Main">{% if has_logo %}<img class="brand" src="/brand/logo" alt="">{% endif %}
+{% for key, words, link, mark in [('home', 'Home', '/store', ''), ('order', 'Order', '/store/order', 'cart'), ('recurring', 'Recurring', '/store/recurring', 'repeat'), ('orders', 'My orders', '/store/orders', 'orders'), ('invoices', 'Invoices', '/store/invoices', 'money')] %}<a href="{{ link }}" {% if tab == key %}class="on" aria-current="page"{% endif %}>{% if mark %}{{ m.icon(mark) }}{% else %}{{ m.petals('all', 26) }}{% endif %}{{ words }}</a>
+{% endfor %}</nav>
+<main id="main" class="{% block width %}{% endblock %}">
 <header class="top">{% if has_logo %}<img class="logo" src="/brand/logo" alt="{{ business.business_name }}">{% else %}<b class="wordmark">{{ business.business_name }}</b>{% endif %}
-<details class="who"><summary>{{ actor.name }}</summary><div class="grp pad"><p class="sub">Questions? {% if business.phone %}Call <a href="tel:{{ business.phone }}">{{ business.phone }}</a>{% else %}Reply to any of our emails{% endif %}.</p>{{ m.press('/store/sign-out', 'Sign out', csrf, 'plain wide') }}</div></details></header>
-{{ m.tabs2([('order','Order','/store'),('orders','My orders','/store/orders'),('resources','Resources','/store/resources')], tab) }}
-{% block store %}{% endblock %}
+<details class="who"><summary>{{ actor.name }}</summary><div class="grp pad"><a class="btn wide" href="/store/resources">For your shelves</a><p class="sub">Questions? {% if business.phone %}Call <a href="tel:{{ business.phone }}">{{ business.phone }}</a>{% else %}Reply to any of our emails{% endif %}.</p>{{ m.press('/store/sign-out', 'Sign out', csrf, 'plain wide') }}</div></details></header>
+{% if flash %}<p class="note ok" role="status">{{ flash }}</p>{% endif %}{% if problem %}<p class="note late" role="alert">{{ problem }}</p>{% endif %}
+{% block store %}{% endblock %}</main>
 {% endblock %}

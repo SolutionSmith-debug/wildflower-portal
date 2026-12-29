@@ -46,6 +46,7 @@ def save_rules(conn: ConnDep, actor: OfficeDep, form: OfficeForm) -> Response:
     numbers = (
         "min_cases", "delivery_weekday", "cutoff_days_before", "default_terms_days",
         "reminder1_days", "reminder2_days", "hold_days_late",
+        "recurring_ask_days",
     )  # fmt: skip
     words = (
         "business_name", "tagline", "phone", "business_address", "website", "mail_from",

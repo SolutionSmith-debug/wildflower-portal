@@ -1,0 +1,6 @@
+{% extends 'office/base.html' %}
+{% block title %}Send invoices{% endblock %}
+{% block content %}{{ m.back('/office/money', 'Money') }}<h1 class="t1">Send invoices</h1>
+{% if bills %}<p class="sub">Turn off any you want to hold back.</p><form method="post" action="/office/money/send">{{ m.csrf_field(csrf) }}<div class="grp gap">{% for bill in bills %}{{ m.toggle(bill.company ~ ', ' ~ (bill.total_cents | money), 'i' ~ bill.id, true, 'Delivery ' ~ (bill.deliver_on | md) ~ ('. Pays in ' ~ bill.terms_days ~ ' days' if bill.terms_days else '. Pays right away')) }}<a class="row" href="/office/money/{{ bill.id }}"><span class="main"><span>See what {{ bill.company }} gets</span></span>{{ m.icon('next') }}</a>{% endfor %}</div>
+<div class="stack">{% if can(actor, 'send') %}<button class="btn go wide">Send the ones turned on</button>{% else %}<p class="note wait">Only the owner can send these.</p>{% endif %}</div></form><p class="foot">Each goes into QuickBooks, then to the store by email. The days to pay start today.</p>
+{% else %}<p class="note ok">{{ m.icon('tick') }}Every invoice has been sent.</p>{% endif %}{% endblock %}

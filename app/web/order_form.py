@@ -43,10 +43,12 @@ def values(
     typed: Mapping[str, Any] | None = None,
     *,
     skip_order: int = 0,
+    seasonal: bool = True,
 ) -> dict[str, Any]:
     """Everything the order form shows."""
     cart = cart or {}
-    offers = list(catalog.offers(conn, company_id, skip_order=skip_order).values())
+    found = catalog.offers(conn, company_id, skip_order=skip_order).values()
+    offers = [offer for offer in found if seasonal or not offer.batch_id]
     sizes = [(size, list(group)) for size, group in groupby(offers, key=lambda offer: offer.size)]
     chosen = [size for size, group in sizes if any(cart.get(o.product_id) for o in group)]
     return {

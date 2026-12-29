@@ -2,14 +2,18 @@
 
 import csv
 import json
+import os
 import shutil
 import zipfile
 
+import httpx
 import pytest
 from conftest import HERE
 
-from app import db, demo, loading, manage
+from app import db, demo, loading, manage, trial
 from app.actors import Problem
+from app.integrations.books import BooksError
+from app.integrations.quickbooks import Access, QuickBooks
 from app.services import people
 
 
@@ -101,3 +105,59 @@ def test_the_quickbooks_check(world, env, capsys, monkeypatch):
     assert "NO" not in capsys.readouterr().out
     monkeypatch.setattr(world.books, "pay_link", lambda books_id: "")
     assert manage.main(["check-books"]) == 1
+
+
+@pytest.fixture
+def practice_keys(monkeypatch, tmp_path):
+    for name in [name for name in os.environ if name.startswith("WF_")]:
+        monkeypatch.delenv(name)
+    monkeypatch.setattr("builtins.input", lambda _: " an-id ")
+    monkeypatch.setattr("getpass.getpass", lambda _: "hush-hush")
+    before = dict(os.environ)
+    yield tmp_path / "trial"
+    for name in set(os.environ) - set(before):
+        del os.environ[name]
+
+
+def test_practice_keys_are_asked_once_and_kept_private(practice_keys, monkeypatch, capsys):
+    found = trial.keys(practice_keys)
+    assert found["client_id"] == "an-id"
+    assert (practice_keys / "keys.json").stat().st_mode & 0o077 == 0
+    assert "hush" not in capsys.readouterr().out
+    monkeypatch.setattr("getpass.getpass", lambda _: "")
+    assert trial.keys(practice_keys) == found
+    with pytest.raises(Problem, match="Both"):
+        trial.keys(practice_keys, ask_again=True)
+
+
+def test_the_practice_run_only_ever_uses_a_sandbox(practice_keys, monkeypatch):
+    monkeypatch.setenv("WF_QBO_ENV", "production")
+    link = trial.prepare(practice_keys, trial.keys(practice_keys))
+    assert os.environ["WF_QBO_ENV"] == "sandbox"
+    assert "/office/join/" in link
+    assert "/office/join/" in trial.prepare(practice_keys, trial.keys(practice_keys))
+
+
+def test_made_up_products_never_reach_a_real_company():
+    real = QuickBooks("production", lambda fresh: Access("1", "t"))
+    with pytest.raises(BooksError, match="practice"):
+        real.add_practice_product("MAPLE", "Maple")
+
+
+def test_adding_made_up_products_to_a_sandbox():
+    sent = []
+
+    def answer(request):
+        sent.append(request)
+        if request.method == "POST":
+            return httpx.Response(200, json={"Item": {"Id": "9"}})
+        kind = "Item" if "from Item" in request.url.params["query"] else "Account"
+        rows = [] if kind == "Item" else [{"Id": "79"}]
+        return httpx.Response(200, json={"QueryResponse": {kind: rows} if rows else {}})
+
+    http = httpx.Client(transport=httpx.MockTransport(answer))
+    books = QuickBooks("sandbox", lambda fresh: Access("1", "t"), http)
+    assert books.add_practice_product("MAPLE", "Maple")
+    made = json.loads(sent[-1].content)
+    assert (made["Sku"], made["IncomeAccountRef"]) == ("MAPLE", {"value": "79"})
+    assert sent[-1].url.host == "sandbox-quickbooks.api.intuit.com"

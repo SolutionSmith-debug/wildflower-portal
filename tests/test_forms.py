@@ -105,7 +105,14 @@ def test_a_new_store_and_its_details(world, press):
     shop = world.id("New Shop")
     at = f"/office/stores/{shop}"
     press(f"{at}/terms", price_list=1, terms=21, trusted="1", limit="250")
-    press(f"{at}/details", billing_address="PO Box 1", cert_number="C1", cert_year=2027, active="1")
+    press(
+        f"{at}/details",
+        name="New Shop",
+        billing_address="PO Box 1",
+        cert_number="C1",
+        cert_year=2027,
+        active="1",
+    )
     press(f"{at}/locations", name="Annex", address="2 New St", method="hand")
     press(f"{at}/people", name="Lee", email="lee@new.example", can_sign_in="1")
     row = one(world, "SELECT * FROM companies WHERE id = ?", shop)
@@ -156,6 +163,7 @@ def test_settings_and_team(world, office, press):
         "reminder1_days",
         "reminder2_days",
         "hold_days_late",
+        "recurring_ask_days",
         "business_name",
         "tagline",
         "phone",

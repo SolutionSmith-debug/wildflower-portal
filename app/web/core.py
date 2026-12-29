@@ -18,7 +18,7 @@ from app import clock, db, money
 from app.actors import Actor, Problem, can
 from app.config import Config
 from app.integrations.mail import Mail
-from app.services import autopilot, jobs, people, rules
+from app.services import autopilot, jobs, letters, people, rules
 from app.services.connection import Connection
 
 OFFICE_COOKIE, STORE_COOKIE, FLASH_COOKIE = "wf_office", "wf_store", "wf_flash"
@@ -164,6 +164,7 @@ def page(request: Request, name: str, status: int = 200, **values: Any) -> HTMLR
         "business": rules.everything(request.state.conn) if hasattr(request.state, "conn") else {},
         "flash": unquote(request.cookies.get(FLASH_COOKIE, "")),
         "demo": portal(request).config.demo,
+        "has_bowl": (portal(request).config.data_dir / letters.PICTURES["bowl"]).is_file(),
         "has_logo": request.app.state.logo is not None,
         **values,
     }
@@ -171,6 +172,15 @@ def page(request: Request, name: str, status: int = 200, **values: Any) -> HTMLR
     if with_defaults["flash"]:
         reply.delete_cookie(FLASH_COOKIE)
     return reply
+
+
+def letter(request: Request, html: str) -> HTMLResponse:
+    """An email, shown inside a page. It can't run anything or reach anything but pictures."""
+    policy = (
+        f"default-src 'none'; img-src {portal(request).config.origin}; style-src 'unsafe-inline';"
+        " base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox"
+    )
+    return HTMLResponse(html, headers={"Content-Security-Policy": policy})
 
 
 def go(path: str, flash: str = "") -> Response:

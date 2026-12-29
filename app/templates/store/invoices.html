@@ -1,0 +1,8 @@
+{% extends 'store/base.html' %}
+{% block title %}Invoices{% endblock %}
+{% block width %}wide{% endblock %}
+{% block store %}<h1 class="t1">Invoices</h1>
+<div class="grp pad lift gap"><span class="sub sm">You owe</span><b class="big">{{ open | sum(attribute='balance_cents') | money }}</b></div>
+<div class="cols"><section><h2 class="t2 sec">To pay</h2>{% if open %}<div class="grp">{% for bill in open %}<div class="row"><a class="main" href="/store/invoices/{{ bill.id }}"><b>{{ bill.balance_cents | money }}</b><span class="{{ 'red' if bill.due_on < today }}">Invoice {{ bill.number }}, {{ 'was due' if bill.due_on < today else 'due' }} {{ bill.due_on | md }}</span></a>{% if bill.pay_link %}<a class="btn go" href="{{ bill.pay_link }}" aria-label="Pay invoice {{ bill.number }}">Pay</a>{% else %}<a class="btn" href="/store/invoices/{{ bill.id }}" aria-label="See invoice {{ bill.number }}">See it</a>{% endif %}</div>{% endfor %}</div>
+{% else %}<p class="note ok">{{ m.icon('tick') }}You’re all paid up.</p>{% endif %}</section>
+{% if paid %}<section><h2 class="t2 sec">Paid</h2><div class="grp">{% for bill in paid %}<a class="row" href="/store/invoices/{{ bill.id }}"><span class="main"><b>Invoice {{ bill.number }}</b><span>Paid {{ bill.paid_at | on }}</span></span><span class="amt">{{ bill.total_cents | money }}</span>{{ m.icon('next') }}</a>{% endfor %}</div></section>{% endif %}</div>{% endblock %}

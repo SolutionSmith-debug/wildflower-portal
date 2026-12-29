@@ -3,7 +3,7 @@
 You need a small server with Docker, and a web address for it. One process is enough, because the portal keeps its data in one SQLite file.
 
 1. Copy `.env.example` to `.env`. Set `WF_BASE_URL` to the `https://` address and `WF_SECRET` to the output of `python -m app.manage new-secret`. Keep a copy of the secret somewhere safe, because the saved QuickBooks sign-in can't be read without it.
-2. Put your real products, prices and stores in a folder shaped like `demo/`. Keep that folder out of this repository.
+2. Put your real products, prices and stores in a folder shaped like `demo/`. It can also hold `logo.png`, `photos/`, and `bowl.jpg` and `oats.jpg` in `email/` for the invoice emails. Keep that folder out of this repository.
 3. Load the folder, then make the owner's sign-in link:
 
    ```sh

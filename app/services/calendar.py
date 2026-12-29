@@ -22,6 +22,19 @@ def _is_delivery_day(settings: dict[str, object], day: date) -> bool:
     return day.weekday() == settings["delivery_weekday"] and day.isoformat() not in skipped
 
 
+def order_by(conn: db.Conn, day: date) -> date:
+    """The last day to order for this delivery."""
+    return day - timedelta(days=int(rules.get(conn, "cutoff_days_before")))
+
+
+def on_or_after(conn: db.Conn, day: date) -> date:
+    settings = rules.everything(conn)
+    for ahead in range(400):
+        if _is_delivery_day(settings, day + timedelta(days=ahead)):
+            return day + timedelta(days=ahead)
+    return day
+
+
 def upcoming(conn: db.Conn, count: int = 6) -> list[DeliveryDay]:
     """The next delivery days that can still be ordered for, soonest first."""
     settings = rules.everything(conn)

@@ -196,6 +196,22 @@ class QuickBooks:
                 self._items[line.code] = str(found[0]["Id"])
             return self._items[line.code]
 
+    def add_practice_product(self, code: str, name: str) -> bool:
+        """Only for Intuit's practice companies. A real product list is never touched."""
+        if self._host != HOSTS["sandbox"]:
+            raise BooksError("Products are only added to a practice company.")
+        if self._find("Item", f"Sku = '{_quote(code)}'"):
+            return False
+        [account, *_] = self._find("Account", "AccountType = 'Income'")
+        body = {
+            "Name": f"{name} ({code})",
+            "Sku": code,
+            "Type": "NonInventory",
+            "IncomeAccountRef": {"value": account["Id"]},
+        }
+        self._call("POST", "item", params={"requestid": f"WF-ITEM-{code}"}, body=body)
+        return True
+
     # ---- invoices
 
     def _line(self, line: BillLine) -> dict[str, Any]:

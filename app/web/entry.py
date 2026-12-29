@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Resp
 from app import clock, db
 from app.actors import NotFound, Problem
 from app.integrations.practice_books import PracticeBooks
-from app.services import autopilot, connection, passkeys, people
+from app.services import autopilot, connection, letters, passkeys, people
 from app.web import core
 from app.web.core import ConnDep, OfficeForm, PortalDep
 
@@ -135,6 +135,14 @@ def logo(request: Request) -> FileResponse:
     return FileResponse(request.app.state.logo, headers={"Cache-Control": "max-age=86400"})
 
 
+@router.get("/brand/email/{name}")
+def email_picture(portal: PortalDep, name: str) -> FileResponse:
+    path = portal.config.data_dir / letters.PICTURES.get(name, "")
+    if name == "logo" or not path.is_file():
+        raise NotFound
+    return FileResponse(path, headers={"Cache-Control": "max-age=86400"})
+
+
 @router.get("/brand/photo/{flavor_id}")
 def photo(portal: PortalDep, conn: ConnDep, flavor_id: int) -> FileResponse:
     row = db.one(conn, "SELECT photo FROM flavors WHERE id = ?", flavor_id)
@@ -192,4 +200,4 @@ def practice_pay(
     books.pay(books_id, bill["balance_cents"], method, clock.today())
     autopilot.check_payments(conn, portal.tools(conn))
     core.kick(request, tasks)
-    return core.go(f"/store/orders/{bill['order_id']}")
+    return core.go(f"/store/invoices/{bill['id']}")

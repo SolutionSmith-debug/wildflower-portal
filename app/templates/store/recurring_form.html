@@ -1,0 +1,17 @@
+{% extends 'store/base.html' %}{% import 'order_fields.html' as f with context %}
+{% block title %}Recurring order{% endblock %}
+{% block store %}{{ m.back('/store/recurring/' ~ row.id if row else '/store/recurring', 'Back') }}
+<h1 class="t1">{% if once %}Change {{ once.day | md }}{% elif row %}Change {{ row.name }}{% else %}Set up a recurring order{% endif %}</h1>
+<p class="sub">{% if once %}Just this delivery. Your usual order stays the same.{% else %}Pick what you want each time.{% endif %}</p>
+{% if sizes %}<form method="post" action="/store/recurring/{{ (row.id ~ ('/once' if once else '/change')) if row else 'new' }}" data-order>{{ m.csrf_field(csrf) }}
+{% if once %}<input type="hidden" name="day" value="{{ once.row.next_on }}">{% endif %}
+{{ f.products(sizes, first_size, cart) }}
+{% if not once %}<h2 class="t2 sec">Delivery</h2><div class="grp pad fields">
+{{ m.field('Name', 'name', typed.name or '', hint='Such as Main shop weekly.', extra='required maxlength="60"') }}
+<label class="field"><span>How often</span><select name="every">{% for weeks, words in every.items() %}<option value="{{ weeks }}" {% if typed.every == weeks | string %}selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+{{ f.day_field(days, typed, row.next_on if row else '', 'Next delivery' if row else 'First delivery') }}{{ f.where(locations, typed) }}
+{{ m.field('PO number', 'po_number', typed.po_number or '', hint='Only if you use them.', extra='maxlength="60"') }}</div>{% endif %}
+<div class="bar"><p class="sum"><b data-total aria-live="polite">0 cases</b><span class="sub sm">The smallest order is {{ min_cases }} case{{ '' if min_cases == 1 else 's' }}.</span></p>
+<button class="btn go wide" data-min="{{ min_cases }}">{{ 'Save this change' if once else 'Save changes' if row else 'Set it up' }}</button></div>
+{% if not row %}<div class="stack"><button class="btn danger wide" name="alone" value="1" data-min="{{ min_cases }}">Set it up without approvals</button></div><p class="foot">Set it up: we ask you to approve each order. The red button: every order goes by itself. You’ll check it on the next page first.</p>{% endif %}</form>
+{% else %}<p class="note wait">Your prices aren’t set up yet. Please get in touch.</p>{% endif %}{% endblock %}

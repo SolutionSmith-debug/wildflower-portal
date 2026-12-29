@@ -9,7 +9,7 @@ function orderForm(form) {
   const counts = [...form.querySelectorAll("input[data-cents]")];
   const panels = [...form.querySelectorAll("[data-panel]")];
   const sizes = [...form.querySelectorAll("[data-size]")];
-  const send = form.querySelector("[data-min]");
+  const send = [...form.querySelectorAll("[data-min]")];
   const cases = (input) => Math.min(500, Math.max(0, parseInt(input.value, 10) || 0));
 
   function show(size) {
@@ -26,7 +26,7 @@ function orderForm(form) {
     }
     form.querySelector("[data-total]").textContent =
       `${total} case${total === 1 ? "" : "s"}` + (total ? `, ${dollars(cents)}` : "");
-    send.disabled = total < Number(send.dataset.min);
+    for (const button of send) button.disabled = total < Number(button.dataset.min);
     for (const button of sizes) {
       const panel = panels.find((one) => one.dataset.panel === button.dataset.size);
       const inside = counts.filter((input) => panel.contains(input));

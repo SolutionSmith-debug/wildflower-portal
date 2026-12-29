@@ -4,7 +4,25 @@
 
 Start with a sandbox company, which is a free practice copy from Intuit.
 
-1. Make an app at [developer.intuit.com](https://developer.intuit.com) with the accounting scope. Add `https://your-address/office/quickbooks/return` as a redirect address.
+### Try it on your own computer
+
+This takes about ten minutes and can't touch a real company.
+
+1. Make an app at [developer.intuit.com](https://developer.intuit.com) with the accounting scope. Under Settings, Redirect URIs, Development, add `http://localhost:8000/office/quickbooks/return`.
+2. Run this from the project folder, and paste the two development keys when it asks:
+
+   ```sh
+   scripts/try-quickbooks
+   ```
+
+   The secret doesn't show while you paste it. The keys stay in `private/`, which git ignores and only you can read. Never put them in a chat, an issue or a commit.
+3. In the page that opens, choose Settings, Connected tools, Connect QuickBooks. Pick the sandbox company and confirm its name.
+
+The made-up products are added to the sandbox company, and the check below runs by itself. After that you can order as a store, send the invoice and pay it with pretend money.
+
+### On a server
+
+1. Make an app at [developer.intuit.com](https://developer.intuit.com) with the accounting scope. Add `https://your-address/office/quickbooks/return` as a redirect address. Outside a sandbox, Intuit only accepts `https://`.
 2. Put the development keys in `.env`, and set `WF_QBO_ENV=sandbox`.
 3. In QuickBooks, give every product a SKU that matches its code in the portal, such as `MAPLE-SMALL`. The portal matches by code and never guesses by name.
 4. In the portal, open Settings, Connected tools, Connect QuickBooks. Check the company name it shows, then confirm it.

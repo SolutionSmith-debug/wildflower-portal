@@ -13,6 +13,7 @@ from app.services import jobs, letters, mailer, rules, stores
 def queue(conn: db.Conn, order: db.Row, total_cents: int) -> int:
     """Called while approving. The database allows one invoice per order."""
     today = clock.today()
+    by_itself = rules.mode(conn, "invoice") == rules.AUTO
     invoice_id = db.insert(
         conn,
         "invoices",
@@ -23,9 +24,97 @@ def queue(conn: db.Conn, order: db.Row, total_cents: int) -> int:
         total_cents=total_cents,
         balance_cents=total_cents,
         created_at=clock.stamp(),
+        released_at=clock.stamp() if by_itself else None,
     )
-    jobs.add(conn, "post_invoice", invoice_id)
+    if by_itself:
+        jobs.add(conn, "post_invoice", invoice_id)
     return invoice_id
+
+
+def send(conn: db.Conn, actor: Actor, invoice_ids: list[int]) -> int:
+    """The Send invoice button. The days to pay are counted from today, not from the approval."""
+    require(actor, "send")
+    sent = 0
+    with db.tx(conn):
+        for invoice_id in invoice_ids:
+            invoice = get(conn, actor, invoice_id)
+            if invoice["released_at"]:  # pressed twice
+                continue
+            if invoice["status"] != "queued":
+                raise Problem("This invoice can’t be sent any more.")
+            today = clock.today()
+            due = today + timedelta(days=invoice["terms_days"])
+            db.update(
+                conn,
+                "invoices",
+                invoice_id,
+                released_at=clock.stamp(),
+                issued_on=today.isoformat(),
+                due_on=due.isoformat(),
+            )
+            jobs.add(conn, "post_invoice", invoice_id)
+            audit.write(
+                conn,
+                actor,
+                "sent",
+                "invoice",
+                invoice_id,
+                f"Invoice for {invoice['company']} sent",
+                company_id=invoice["company_id"],
+            )
+            sent += 1
+    return sent
+
+
+def preview(conn: db.Conn, actor: Actor, invoice_id: int) -> letters.Letter:
+    """The email as the store will get it. The number comes from the books once it's sent."""
+    bill = dict(get(conn, actor, invoice_id))
+    if not bill["released_at"]:
+        bill["due_on"] = (clock.today() + timedelta(days=bill["terms_days"])).isoformat()
+    return letters.invoice(conn, bill, lines(conn, bill["order_id"]))
+
+
+def send_again(conn: db.Conn, actor: Actor, invoice_id: int, key: str) -> None:
+    """Email the same invoice once more. The key stops a double press."""
+    require(actor, "send")
+    invoice = get(conn, actor, invoice_id)
+    if invoice["status"] != "open" or invoice["problem"] or len(key) < 16:
+        raise Problem("Only an open invoice can be sent again.")
+    with db.tx(conn):
+        _email(conn, invoice, f"invoice:{invoice_id}:{key[:40]}")
+        audit.write(
+            conn,
+            actor,
+            "sent",
+            "invoice",
+            invoice_id,
+            f"Invoice {invoice['number']} sent again",
+            company_id=invoice["company_id"],
+        )
+
+
+def unsent(conn: db.Conn, actor: Actor) -> list[db.Row]:
+    """Approved orders whose invoice is waiting for the Send button."""
+    require(actor, "see_money")
+    return db.rows(
+        conn,
+        "SELECT i.*, c.name company, c.terms_days, o.deliver_on, o.delivered_at FROM invoices i"
+        " JOIN companies c ON c.id = i.company_id JOIN orders o ON o.id = i.order_id"
+        " WHERE i.status = 'queued' AND i.released_at IS NULL ORDER BY o.deliver_on, i.id",
+    )
+
+
+def for_store(conn: db.Conn, actor: Actor, company_id: int) -> list[db.Row]:
+    """What a store sees: only invoices that have been sent to it and made in the books."""
+    scope(actor, company_id)
+    return db.rows(
+        conn,
+        "SELECT i.*, o.deliver_on, l.name location FROM invoices i"
+        " JOIN orders o ON o.id = i.order_id JOIN locations l ON l.id = o.location_id"
+        " WHERE i.company_id = ? AND i.status IN ('open','paid') AND i.number != ''"
+        " ORDER BY i.status = 'paid', i.paid_at DESC, i.due_on, i.id DESC LIMIT 200",
+        company_id,
+    )
 
 
 def get(conn: db.Conn, actor: Actor, invoice_id: int) -> db.Row:
@@ -33,7 +122,7 @@ def get(conn: db.Conn, actor: Actor, invoice_id: int) -> db.Row:
         require(actor, "see_money")
     row = db.one(
         conn,
-        "SELECT i.*, c.name company, c.billing_address, c.qbo_customer_id, o.po_number,"
+        "SELECT i.*, c.name company, c.billing_address, c.qbo_customer_id, c.terms_days, o.po_number,"
         " o.deliver_on, o.shipping_cents, l.name location, l.address FROM invoices i"
         " JOIN companies c ON c.id = i.company_id JOIN orders o ON o.id = i.order_id"
         " JOIN locations l ON l.id = o.location_id WHERE i.id = ?",
@@ -78,7 +167,7 @@ def _bill(conn: db.Conn, invoice: db.Row) -> Bill:
 def post(conn: db.Conn, tools: jobs.Tools, invoice_id: int) -> None:
     """Job: put the invoice in the books, then email it. Every step can be repeated safely."""
     invoice = get(conn, SYSTEM, invoice_id)
-    if invoice["status"] == "void" and not invoice["books_id"]:
+    if not invoice["released_at"] or (invoice["status"] == "void" and not invoice["books_id"]):
         return
     if not invoice["books_id"]:
         posted = tools.books.create_invoice(_bill(conn, invoice))
@@ -88,7 +177,7 @@ def post(conn: db.Conn, tools: jobs.Tools, invoice_id: int) -> None:
         _check_again(conn, tools.books, invoice)
         invoice = get(conn, SYSTEM, invoice_id)
     if invoice["status"] == "open" and not invoice["problem"]:
-        _email(conn, invoice)
+        _email(conn, invoice, f"invoice:{invoice_id}")
 
 
 def _check_again(conn: db.Conn, books: Books, invoice: db.Row) -> None:
@@ -152,17 +241,13 @@ def _save_posted(conn: db.Conn, books: Books, invoice: db.Row, posted: Posted) -
         )
 
 
-def _email(conn: db.Conn, invoice: db.Row) -> None:
-    mode = rules.mode(conn, "invoice")
-    if mode == rules.OFF:
-        return
+def _email(conn: db.Conn, invoice: db.Row, key: str) -> None:
     letter = letters.invoice(conn, invoice, lines(conn, invoice["order_id"]))
     mailer.queue(
         conn,
-        f"invoice:{invoice['id']}",
+        key,
         "invoice",
         letter,
-        held=mode == rules.ASK,
         company_id=invoice["company_id"],
         invoice_id=invoice["id"],
     )
@@ -234,7 +319,7 @@ def open_list(conn: db.Conn, actor: Actor) -> list[db.Row]:
         " (SELECT SUM(cents) FROM payments p WHERE p.invoice_id = i.id AND p.books_id IS NULL"
         "   AND p.removed_at IS NULL) recording"
         " FROM invoices i JOIN companies c ON c.id = i.company_id"
-        " WHERE i.status IN ('queued','open') ORDER BY i.due_on, i.id",
+        " WHERE i.status IN ('queued','open') AND i.released_at IS NOT NULL ORDER BY i.due_on, i.id",
         clock.today().isoformat(),
     )
 
@@ -259,6 +344,8 @@ def look_again(conn: db.Conn, actor: Actor, invoice_id: int) -> None:
         invoice = get(conn, actor, invoice_id)
         if invoice["status"] == "void":
             raise Problem("This invoice is void.")
+        if not invoice["released_at"]:
+            raise Problem("Send this invoice first.")
         db.update(conn, "invoices", invoice_id, problem="")
         jobs.add(conn, "post_invoice", invoice_id)
         audit.write(

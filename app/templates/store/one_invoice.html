@@ -1,0 +1,10 @@
+{% extends 'store/base.html' %}
+{% block title %}Invoice {{ bill.number }}{% endblock %}
+{% block store %}{{ m.back('/store/invoices', 'Invoices') }}{% set open = bill.status == 'open' %}
+<h1 class="t1">Invoice {{ bill.number }}</h1><p class="sub">Dated {{ bill.issued_on | md }}</p>
+<div class="grp pad lift gap"><span class="sub sm">{{ 'To pay' if open else 'Paid' }}</span><b class="big">{{ (bill.balance_cents if open else bill.total_cents) | money }}</b>{% if open %}<p class="sub {{ 'red' if bill.due_on < today | string }}">Due {{ bill.due_on | day }}</p>{% endif %}
+<div class="stack">{% if open and bill.pay_link %}<a class="btn go wide" href="{{ bill.pay_link }}">Pay now</a>{% endif %}<a class="btn wide" href="/store/invoices/{{ bill.id }}.pdf">{{ m.icon('files') }}Invoice PDF</a></div>
+{% if open and bill.pay_link %}<p class="sub sm middle">By bank or card, on QuickBooks’ secure page. If you’ve just paid, this updates within a few minutes.</p>
+<p class="sub gap">Someone else pays? Send them this link.</p><div class="linkbox"><input data-copy-from readonly value="{{ bill.pay_link }}" aria-label="Payment link"><button class="btn" type="button" data-copy>Copy</button></div>{% elif open %}<p class="sub gap">Please pay this one by check.</p>{% endif %}
+{% for payment in payments if payment.books_id %}<p class="spread pay"><span>Paid {{ payment.paid_on | md }}, {{ payment.cents | money }}</span><a href="/store/receipts/{{ payment.id }}.pdf">Receipt</a></p>{% endfor %}</div>
+<h2 class="t2 sec">What’s on it</h2>{{ m.order_lines(lines, bill.total_cents, bill.shipping_cents) }}<p class="foot"><a href="/store/orders/{{ bill.order_id }}">Open the order</a></p>{% endblock %}

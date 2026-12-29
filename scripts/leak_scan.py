@@ -18,6 +18,7 @@ PATTERNS = {
     "an AWS key": r"\bAKIA[0-9A-Z]{16}\b",
     "an API key": r"\b(?:sk|pk|rk)[-_](?:live|test|ant)[-_]\w{12,}|\bshp(?:at|ss|ca|pa)_\w{20,}",
     "a Google key": r"\bAIza[\w-]{35}\b",
+    "an Intuit key": r"\bAB[A-Za-z0-9]{45,50}\b",
     "a saved token": r"\bgAAAAA[\w-]{60,}|\beyJ[\w-]{20,}\.eyJ[\w-]{20,}",
     "a filled-in secret": r"(?m)^\s*WF_\w*(?:SECRET|TOKEN|CLIENT_ID|TENANT)=(?!\s*(?:#|$|\$))\S+",
     "a real email address": r"[\w.+-]+@(?!(?:[\w-]+\.)*example\b|(?:[\w-]+\.)+example\b)[\w-]+\.[a-z]{2,}",

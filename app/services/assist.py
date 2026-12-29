@@ -19,6 +19,7 @@ from app.services import (
     letters,
     mailer,
     orders,
+    recurring,
     reports,
     rules,
     stores,
@@ -108,6 +109,31 @@ def bake_list(conn: db.Conn, actor: Actor) -> dict[str, Any]:
         "approved_pounds": {name: ounces / 16 for name, ounces in lists["approved"]},
         "waiting_for_approval_pounds": {name: ounces / 16 for name, ounces in lists["submitted"]},
     }
+
+
+def recurring_orders(conn: db.Conn, actor: Actor) -> list[dict[str, Any]]:
+    return [
+        {
+            "store": one.row["company"], "name": one.row["name"],
+            "every_weeks": one.row["every_weeks"], "paused": one.row["status"] != "on",
+            "next_delivery": one.day.isoformat(), "total": money.show(one.quote.cents),
+            "store_must_approve_by": None if one.goes_alone else one.order_by.isoformat(),
+        }
+        for one in recurring.listing(conn, actor)
+    ]  # fmt: skip
+
+
+def baking_ahead(conn: db.Conn, actor: Actor) -> list[dict[str, Any]]:
+    require(actor, "enter_orders")
+    return [
+        {
+            "deliver_on": day.day.isoformat(), "approved_pounds": day.approved / 16,
+            "waiting_for_owner_pounds": day.yours / 16,
+            "recurring_goes_by_itself_pounds": day.alone / 16,
+            "recurring_if_the_store_approves_pounds": day.hoped / 16,
+        }
+        for day in reports.ahead(conn)
+    ]  # fmt: skip
 
 
 def draft_order(

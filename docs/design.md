@@ -19,6 +19,9 @@ Python, FastAPI, SQLite, and pages built on the server. The only JavaScript is `
 - **Every email has a unique key.** It's saved before it's sent, so it can't go out twice.
 - **A store sees only its own company.** Services check this, not pages. Someone else's record looks the same as one that doesn't exist.
 - **The audit log can't be edited.** The database blocks it.
+- **An invoice doesn't exist in QuickBooks until it's sent.** The days to pay start then, too. A store never sees one before that.
+- **A recurring order needs a yes each time,** from the store, for the exact total on screen. If there's no answer by the cutoff, that delivery doesn't go. A store can turn this off, on a page that says what it means. Even then, a higher price or a missing flavor asks first, and the office's own rules still apply.
+- **Asking for an account gives nothing away.** The page answers the same whether or not the address is known, and nobody can sign in until the owner approves.
 - **Only the owner approves, sends and records money.** Autopilot can approve for trusted stores under a limit the owner sets.
 - **Mistakes after approval** are fixed by canceling, which voids the invoice, and entering the order again.
 

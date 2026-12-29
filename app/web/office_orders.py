@@ -11,7 +11,7 @@ from fastapi.responses import Response
 
 from app import clock, db
 from app.actors import NotFound, Problem, can
-from app.services import autopilot, calendar, orders, reports, stores
+from app.services import autopilot, calendar, orders, recurring, reports, stores
 from app.web import core, order_form
 from app.web.core import ConnDep, OfficeDep, OfficeForm
 
@@ -54,8 +54,29 @@ def bake(request: Request, conn: ConnDep, actor: OfficeDep, day: str = "") -> Re
     return core.page(
         request, "office/bake.html", tab="orders", view="bake", day=chosen,
         days=reports.days_with_orders(conn), lists=reports.bake(conn, chosen),
-        pack=reports.pack(conn, chosen),
+        pack=reports.pack(conn, chosen), ahead=reports.ahead(conn),
     )  # fmt: skip
+
+
+@router.get("/orders/recurring")
+def repeats(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
+    found = recurring.listing(conn, actor)
+    waiting = recurring.waiting(found)
+    return core.page(
+        request, "office/recurring.html", tab="orders", view="recurring", every=recurring.EVERY,
+        waiting=[(one, recurring.reminded_on(conn, one)) for one in waiting],
+        rest=[one for one in found if one not in waiting],
+    )  # fmt: skip
+
+
+@router.post("/orders/recurring/{recurring_id}/remind")
+def remind(
+    request: Request, conn: ConnDep, actor: OfficeDep, _form: OfficeForm, recurring_id: int,
+    tasks: BackgroundTasks,
+) -> Response:  # fmt: skip
+    recurring.remind(conn, actor, recurring_id, core.portal(request).config.base_url)
+    core.kick(request, tasks)
+    return core.go("/office/orders/recurring", "Reminded. They get an email with a link.")
 
 
 @router.get("/orders/deliver")
@@ -170,7 +191,9 @@ def approve(
 ) -> Response:  # fmt: skip
     orders.approve(conn, actor, order_id, core.text(form, "seen"))
     core.kick(request, tasks)
-    return core.go("/office", "Approved. The invoice is on its way.")
+    if orders.get(conn, actor, order_id)["released_at"]:
+        return core.go("/office", "Approved. The invoice is on its way.")
+    return core.go(f"/office/orders/{order_id}", "Approved. Send the invoice when you’re ready.")
 
 
 @router.post("/orders/{order_id}/accept")

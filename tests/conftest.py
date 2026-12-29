@@ -145,6 +145,8 @@ def app(settings: config.Config, now: Clock):
 def world(app, settings: config.Config, now: Clock):
     conn = db.connect(settings.db_path)
     loading.load(conn, HERE / "demo", settings.data_dir)
+    # Most tests want the invoice to go by itself. test_sending.py covers the button.
+    conn.execute("INSERT INTO settings VALUES ('auto_invoice', '\"auto\"')")
     for name, role in (("Olive", "owner"), ("Sam", "staff"), ("Oz", "operator")):
         people.add_user(conn, people.SYSTEM_SETUP, name, f"{role}@wildflower.example", role)
     portal = app.state.portal

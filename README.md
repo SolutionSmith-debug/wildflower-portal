@@ -1,4 +1,4 @@
-# Wholesale portal
+# Wildflower Granola wholesale portal
 
 Stores order granola from their phones. The office approves, bakes, delivers and gets paid, and QuickBooks keeps the books.
 
@@ -6,10 +6,12 @@ This repository is public, so it holds no real stores, prices or keys. Everythin
 
 ## What it does
 
-- **Stores** sign in with an emailed link, order by the case, repeat an old order in one tap, follow it, and pay online.
+- **Stores** sign in with an emailed link, order by the case, repeat an old order in one tap, and pay online. They see every invoice in one place.
+- **Recurring orders** are ready each time and wait for the store's OK. A store can choose to let them go by themselves instead.
+- **New stores** ask for an account. The owner sets their terms and prices, and nobody can order before that.
 - **The office** gets one list of what needs a person. Orders from trusted stores under a set limit approve themselves.
-- **Billing** makes one QuickBooks invoice for each approved order, emails it with a Pay button, and sends the receipt once QuickBooks has the payment.
-- **The kitchen and driver** get a bake list in pounds, cases to pack, packing slips and a map route.
+- **Billing** waits for the owner to press Send invoice, or goes by itself if the owner turns that on. Each approved order gets one QuickBooks invoice and one email with a Pay button. The receipt goes out once QuickBooks has the payment.
+- **The kitchen and driver** get a bake list in pounds, a look at the next four deliveries, cases to pack, packing slips and a map route.
 - **Prices** come from lists, and any store can have its own.
 - **Seasonal flavors** show up only while a batch is posted, and stop when it's sold out.
 - **An AI assistant** can look things up and write drafts. It's off by default, and it can't send, approve or delete.

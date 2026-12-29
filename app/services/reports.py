@@ -9,9 +9,9 @@ from datetime import date, timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-from app import clock, db
-from app.actors import Actor, can, require
-from app.services import calendar, jobs
+from app import clock, db, money
+from app.actors import SYSTEM, Actor, can, require
+from app.services import calendar, jobs, recurring, rules
 
 
 def bake(conn: db.Conn, day: date) -> dict[str, list[tuple[str, int]]]:
@@ -80,6 +80,42 @@ def days_with_orders(conn: db.Conn) -> list[date]:
     return sorted(found | {calendar.this_week(conn)})
 
 
+@dataclass
+class DayAhead:
+    """Ounces to bake for one delivery day, from surest to least sure."""
+
+    day: date
+    approved: int = 0
+    yours: int = 0  # waiting for the owner's OK
+    alone: int = 0  # recurring, and goes by itself
+    hoped: int = 0  # recurring, if the store approves it
+
+    @property
+    def total(self) -> int:
+        return self.approved + self.yours + self.alone + self.hoped
+
+
+def ahead(conn: db.Conn, count: int = 4) -> list[DayAhead]:
+    """The next few delivery days, with recurring orders that haven't been placed yet."""
+    days = [calendar.this_week(conn)]
+    while len(days) < count:
+        days.append(calendar.on_or_after(conn, days[-1] + timedelta(days=1)))
+    found = {day: DayAhead(day) for day in days}
+    for day, total in found.items():
+        lists = bake(conn, day)
+        total.approved = sum(ounces for _, ounces in lists["approved"])
+        total.yours = sum(ounces for _, ounces in lists["submitted"])
+    for one in recurring.listing(conn, Actor("owner", SYSTEM.name)):
+        if one.row["status"] != "on" or not one.row["company_active"]:
+            continue
+        for day, ounces, alone in recurring.coming(conn, one, days[-1]):
+            if day in found and alone:
+                found[day].alone += ounces
+            elif day in found:
+                found[day].hoped += ounces
+    return list(found.values())
+
+
 @dataclass(frozen=True)
 class Need:
     """One thing waiting on a person."""
@@ -93,6 +129,7 @@ class Need:
 def needs_you(conn: db.Conn, actor: Actor) -> list[Need]:
     found = _orders_waiting(conn)
     if can(actor, "manage"):
+        found += _invoices_ready(conn) + _accounts_asked(conn)
         found += _emails_waiting(conn) + _bill_problems(conn) + _stuck(conn)
     return found
 
@@ -109,6 +146,34 @@ def _orders_waiting(conn: db.Conn) -> list[Need]:
             conn,
             "SELECT o.*, c.name company FROM orders o JOIN companies c ON c.id = o.company_id"
             " WHERE o.status IN ('draft','submitted') ORDER BY o.deliver_on, o.id",
+        )
+    ]
+
+
+def _invoices_ready(conn: db.Conn) -> list[Need]:
+    """One line for all of them, however many there are."""
+    if rules.mode(conn, "invoice") == rules.OFF:
+        return []
+    row = db.one(
+        conn,
+        "SELECT COUNT(*) count, SUM(total_cents) cents, MIN(id) first FROM invoices"
+        " WHERE status = 'queued' AND released_at IS NULL",
+    )
+    if not row or not row["count"]:
+        return []
+    count, cents = row["count"], money.show(row["cents"])
+    if count == 1:
+        return [Need("An invoice is ready to send", cents, f"/office/money/{row['first']}", "Send")]
+    return [
+        Need(f"{count} invoices are ready to send", f"{cents} in all", "/office/money/send", "Send")
+    ]
+
+
+def _accounts_asked(conn: db.Conn) -> list[Need]:
+    return [
+        Need(row["store"], "Wants a wholesale account", f"/office/stores/asked/{row['id']}", "Look")
+        for row in db.rows(
+            conn, "SELECT id, store FROM account_requests WHERE status = 'new' ORDER BY id"
         )
     ]
 
@@ -182,7 +247,8 @@ def owed(conn: db.Conn, actor: Actor) -> dict[str, int]:
         " SUM(CASE WHEN due_on >= :t THEN balance_cents END) fine,"
         " SUM(CASE WHEN due_on < :t AND due_on >= date(:t,'-14 days') THEN balance_cents END) late,"
         " SUM(CASE WHEN due_on < date(:t,'-14 days') THEN balance_cents END) very_late"
-        " FROM invoices WHERE status IN ('queued','open')".replace(":t", "?1"),
+        " FROM invoices WHERE status IN ('queued','open')"
+        " AND released_at IS NOT NULL".replace(":t", "?1"),
         clock.today().isoformat(),
     )
     assert row is not None
@@ -264,9 +330,8 @@ def morning(conn: db.Conn) -> list[tuple[str, str]]:
         "SELECT COUNT(*) FROM invoices WHERE status = 'open' AND due_on < ?",
         clock.today().isoformat(),
     )
-    from app.actors import SYSTEM
-
     waiting = len(needs_you(conn, Actor("owner", SYSTEM.name)))
+    asking = len(recurring.waiting(recurring.listing(conn, Actor("owner", SYSTEM.name))))
     on_day = db.value(
         conn,
         "SELECT COUNT(*) FROM orders WHERE deliver_on = ? AND status = 'approved'",
@@ -277,6 +342,7 @@ def morning(conn: db.Conn) -> list[tuple[str, str]]:
         (f"To bake for {day:%A}", f"{round(ounces / 16)} lb"),
         ("Stops", str(on_day)),
         ("Late invoices", str(late)),
+        ("Recurring orders waiting on stores", str(asking)),
     ]
 
 

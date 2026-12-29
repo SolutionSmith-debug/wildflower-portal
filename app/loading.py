@@ -115,6 +115,9 @@ def _another(conn: db.Conn, company_id: int, row: dict[str, str]) -> None:
 def _pictures(conn: db.Conn, folder: Path, data_dir: Path, flavors: list[dict[str, Any]]) -> None:
     if (folder / "logo.png").exists():
         shutil.copyfile(folder / "logo.png", data_dir / "logo.png")
+    for picture in sorted((folder / "email").glob("*.jpg")):
+        (data_dir / "email").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(picture, data_dir / "email" / picture.name)
     (data_dir / "photos").mkdir(parents=True, exist_ok=True)
     for flavor in flavors:
         if flavor.get("photo"):

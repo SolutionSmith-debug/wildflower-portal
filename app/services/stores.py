@@ -78,6 +78,7 @@ def add(
     address: str,
     price_list_id: int,
     terms_days: int,
+    phone: str = "",
 ) -> int:
     require(actor, "manage")
     name, email = name.strip(), clean_email(email)
@@ -99,7 +100,14 @@ def add(
             created_at=clock.stamp(),
         )
         db.insert(conn, "locations", company_id=company_id, name="Main", address=address.strip())
-        db.insert(conn, "contacts", company_id=company_id, name=contact.strip(), email=email)
+        db.insert(
+            conn,
+            "contacts",
+            company_id=company_id,
+            name=contact.strip(),
+            email=email,
+            phone=phone.strip(),
+        )
         audit.write(
             conn, actor, "added", "company", company_id, f"{name} added", company_id=company_id
         )
@@ -121,6 +129,7 @@ def change(conn: db.Conn, actor: Actor, company_id: int, **fields: Any) -> None:
     """Change a store's own settings. Only known fields are accepted."""
     require(actor, "manage")
     allowed = {
+        "name",
         "price_list_id",
         "terms_days",
         "trusted",
@@ -137,8 +146,14 @@ def change(conn: db.Conn, actor: Actor, company_id: int, **fields: Any) -> None:
         _terms(fields["terms_days"])
     if fields.get("trusted") and fields.get("limit_cents", 1) <= 0:
         raise Problem("Set a dollar limit for a trusted store.")
+    if "name" in fields and not fields["name"].strip():
+        raise Problem("A store needs a name.")
     with db.tx(conn):
         before = get(conn, actor, company_id)
+        if "name" in fields and db.one(
+            conn, "SELECT 1 FROM companies WHERE name = ? AND id != ?", fields["name"], company_id
+        ):
+            raise Problem(f"{fields['name']} is already on the list.")
         changed = {key: value for key, value in fields.items() if before[key] != value}
         if not changed:
             return
@@ -205,6 +220,12 @@ def change_location(
         )
         if fields.get("active") == 0 and not others:
             raise Problem("A store needs at least one delivery location.")
+        if fields.get("active") == 0 and db.one(
+            conn,
+            "SELECT 1 FROM recurring WHERE location_id = ? AND status != 'stopped'",
+            location_id,
+        ):
+            raise Problem("A recurring order goes there. The store has to move or stop it first.")
         db.update(conn, "locations", location_id, **fields)
         audit.write(
             conn,
@@ -226,6 +247,7 @@ def add_contact(
     *,
     can_sign_in: bool,
     gets_invoices: bool,
+    phone: str = "",
 ) -> int:
     require(actor, "manage")
     email = clean_email(email)
@@ -240,6 +262,7 @@ def add_contact(
             company_id=company_id,
             name=name.strip(),
             email=email,
+            phone=phone.strip(),
             can_sign_in=int(can_sign_in),
             gets_invoices=int(gets_invoices),
         )
@@ -253,6 +276,64 @@ def add_contact(
             company_id=company_id,
         )
     return contact_id
+
+
+def contact(conn: db.Conn, actor: Actor, company_id: int, contact_id: int) -> db.Row:
+    scope(actor, company_id)
+    row = db.one(
+        conn,
+        "SELECT * FROM contacts WHERE id = ? AND company_id = ? AND active",
+        contact_id,
+        company_id,
+    )
+    if not row:
+        raise NotFound
+    return row
+
+
+def change_contact(
+    conn: db.Conn,
+    actor: Actor,
+    company_id: int,
+    contact_id: int,
+    *,
+    name: str,
+    email: str,
+    phone: str,
+    can_sign_in: bool,
+    gets_invoices: bool,
+) -> None:
+    """A new email address, or no more sign-in, ends every session they had."""
+    require(actor, "manage")
+    email = clean_email(email)
+    if not name.strip():
+        raise Problem("Give the person a name.")
+    with db.tx(conn):
+        before = contact(conn, actor, company_id, contact_id)
+        if email != before["email"]:
+            _email_is_free(conn, email)
+        if email != before["email"] or not can_sign_in:
+            conn.execute("DELETE FROM sessions WHERE contact_id = ?", (contact_id,))
+            conn.execute("DELETE FROM login_links WHERE contact_id = ?", (contact_id,))
+        db.update(
+            conn,
+            "contacts",
+            contact_id,
+            name=name.strip(),
+            email=email,
+            phone=phone.strip(),
+            can_sign_in=int(can_sign_in),
+            gets_invoices=int(gets_invoices),
+        )
+        audit.write(
+            conn,
+            actor,
+            "changed",
+            "contact",
+            contact_id,
+            f"{name.strip()} updated",
+            company_id=company_id,
+        )
 
 
 def remove_contact(conn: db.Conn, actor: Actor, company_id: int, contact_id: int) -> None:

@@ -1,0 +1,19 @@
+{% extends 'store/base.html' %}
+{% block title %}Recurring orders{% endblock %}
+{% block width %}{{ 'wide' if not single and cards | length > 1 }}{% endblock %}
+{% block store %}{% if single %}{{ m.back('/store/recurring', 'Recurring orders') }}{% else %}<div class="spread mid"><h1 class="t1">Recurring orders</h1><a class="btn" href="/store/recurring/new">{{ m.icon('plus') }}Set one up</a></div><p class="sub">We get each one ready. You approve it before it goes, or let it go by itself. You can change or skip any delivery.</p>{% endif %}
+{% if cards %}<div class="duo">{% for card in cards %}{% set one = card.one %}{% set at = '/store/recurring/' ~ one.row.id %}{% set on = one.row.status == 'on' %}{% set waits = one.asking and not one.goes_alone %}
+<section><h2 class="t2 sec">{{ one.row.name }}{% if not on %}<span class="chip off">Paused</span>{% elif waits %}<span class="chip wait">Needs your OK</span>{% elif one.row.goes_alone %}<span class="chip auto">Goes by itself</span>{% else %}<span class="chip auto">On</span>{% endif %}</h2>
+{{ m.quote_lines(one.quote if on else card.usual) }}
+{% if one.quote.missing %}<p class="note wait">Not available right now: {{ one.quote.missing | join(', ') }}.</p>{% endif %}
+{% if on and one.dearer %}<p class="note wait">The price went up since last time{{ ', so this one needs your OK' if one.row.goes_alone }}.</p>{% endif %}
+{% if on and one.row.problem %}<p class="note wait">{{ one.row.problem }}</p>{% endif %}
+<div class="grp gap"><div class="row"><span class="main"><b>{{ card.every }}</b><span>To {{ one.row.location }}{% if one.row.po_number %}, PO {{ one.row.po_number }}{% endif %}</span></span></div>
+{% if on %}<div class="row"><span class="main"><b>Next: {{ one.day | md }}{{ ', changed just this once' if one.changed_once }}</b><span>{% if waits %}Approve by {{ one.order_by | day }}, or it won’t go{% elif one.row.goes_alone %}Goes by itself. Change or skip it by {{ one.order_by | md }}{% else %}We’ll ask you before it goes{% endif %}</span><span>Then {{ card.later | map('md') | join(', ') }}</span></span></div>{% endif %}</div>
+<div class="stack">{% if on %}
+{% if waits and one.quote.lines %}{{ m.press(at ~ '/approve', 'Approve for ' ~ (one.day | md), csrf, 'go wide', {'day': one.row.next_on, 'seen': one.quote.cents}) }}{% endif %}
+<div class="pair even"><a class="btn" href="{{ at }}/once">Change {{ one.day | md }} only</a>{{ m.press(at ~ '/skip', 'Skip ' ~ (one.day | md), csrf, '', {'day': one.row.next_on}) }}</div>
+{% if one.row.goes_alone %}{{ m.press(at ~ '/ask', 'Ask me to approve each one', csrf, 'wide') }}{% else %}<a class="btn danger wide" href="{{ at }}/alone">Send every order without my approval</a>{% endif %}
+{% else %}{{ m.press(at ~ '/pause', 'Start it again', csrf, 'go wide', {'on': '1'}) }}{% endif %}
+<details class="sure"><summary class="btn plain">More choices</summary><div class="stack"><a class="btn wide" href="{{ at }}/change">Change every order</a>{% if on %}{{ m.press(at ~ '/pause', 'Pause it', csrf, 'plain wide', {'on': '0'}) }}{% endif %}{{ m.sure('Stop it for good', 'Orders you already approved still come.', at ~ '/stop', 'Yes, stop it', csrf) }}</div></details></div></section>{% endfor %}</div>
+{% else %}<div class="grp pad gap"><p>You don’t have one yet. Pick what you want and how often, and we’ll have it ready each time.</p></div>{% endif %}{% endblock %}

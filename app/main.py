@@ -18,10 +18,11 @@ from app import clock, config, db
 from app.actors import NotAllowed, NotFound, Problem
 from app.integrations.mail import FolderMail, GraphMail, Mail
 from app.money import BadAmount
-from app.services import autopilot, papers
+from app.services import autopilot, letters, papers
 from app.services.connection import Connection
 from app.services.people import TooMany
 from app.web import (
+    accounts,
     assistant,
     core,
     entry,
@@ -30,6 +31,7 @@ from app.web import (
     office_settings,
     office_stores,
     store,
+    store_recurring,
 )
 
 HERE = Path(__file__).parent
@@ -37,7 +39,7 @@ log = logging.getLogger("portal")
 
 POLICY = (
     "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self';"
-    " font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'{more};"
+    " frame-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'self'{more};"
     " base-uri 'none'; frame-ancestors 'none'"
 )
 MAX_BODY = 16 * 1024 * 1024
@@ -103,6 +105,7 @@ def create(settings: config.Config | None = None) -> FastAPI:
     app.state.portal = portal
     logo = settings.data_dir / "logo.png"
     papers.use_logo(logo)
+    letters.use_pictures(settings.base_url, settings.data_dir)
     app.state.logo = logo if logo.is_file() else None
     _add_routes(app, portal)
     _add_errors(app)
@@ -112,7 +115,9 @@ def create(settings: config.Config | None = None) -> FastAPI:
 
 def _add_routes(app: FastAPI, portal: core.Portal) -> None:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    for part in (entry, office_settings, office_money, office_stores, office_orders, store):
+    # A store asking for an account comes before the pages with a number in their address.
+    parts = (entry, office_settings, office_money, accounts, office_stores, office_orders)
+    for part in (*parts, store_recurring, store):
         app.include_router(part.router)
     app.include_router(assistant.router)
     if portal.config.demo:

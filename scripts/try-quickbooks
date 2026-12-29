@@ -1,0 +1,13 @@
+#!/bin/sh
+# Connects an Intuit practice company to a practice portal on this computer. Safe to run again.
+set -e
+cd "$(dirname "$0")/.."
+for python in python3.13 python3.12 python3.14 python3; do
+  if command -v "$python" >/dev/null && "$python" -c 'import sys; sys.exit(sys.version_info < (3, 12))'; then
+    [ -d .venv ] || "$python" -m venv .venv
+    .venv/bin/python -m pip install --quiet --disable-pip-version-check -e .
+    exec .venv/bin/python -m app.manage try-quickbooks "$@"
+  fi
+done
+echo "Python 3.12 or newer is needed. Get it from https://www.python.org/downloads/"
+exit 1
