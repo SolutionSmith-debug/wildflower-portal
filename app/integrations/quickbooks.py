@@ -19,6 +19,7 @@ from app import money
 from app.integrations.books import (
     Bill,
     BillLine,
+    BookCustomer,
     BookPayment,
     BooksBusy,
     BooksError,
@@ -35,6 +36,7 @@ HOSTS = {
     "production": "https://quickbooks.api.intuit.com",
 }
 MINOR_VERSION = "75"
+PAGE = 1000
 
 
 @dataclass(frozen=True)
@@ -155,6 +157,20 @@ class QuickBooks:
         rows: list[dict[str, Any]] = found.get(kind, [])
         return rows
 
+    def _all(self, kind: str, where: str) -> list[dict[str, Any]]:
+        """Every match, a page at a time. QuickBooks gives at most 1,000 per page."""
+        rows: list[dict[str, Any]] = []
+        while True:
+            query = (
+                f"select * from {kind} where {where} orderby Id"
+                f" startposition {len(rows) + 1} maxresults {PAGE}"
+            )
+            found = self._call("GET", "query", params={"query": query})["QueryResponse"]
+            page: list[dict[str, Any]] = found.get(kind, [])
+            rows += page
+            if len(page) < PAGE:
+                return rows
+
     def company_name(self) -> str:
         access = self._access(False)
         info = self._call("GET", f"companyinfo/{access.realm_id}")
@@ -180,6 +196,21 @@ class QuickBooks:
             body={key: value for key, value in body.items() if value},
         )
         return str(made["Customer"]["Id"])
+
+    def customers(self, since: date) -> list[BookCustomer]:
+        last: dict[str, date] = {}
+        for invoice in self._all("Invoice", f"TxnDate >= '{since.isoformat()}'"):
+            who, day = str(invoice["CustomerRef"]["value"]), date.fromisoformat(invoice["TxnDate"])
+            last[who] = max(day, last.get(who, day))
+        terms = {
+            str(term["Id"]): int(term["DueDays"])
+            for term in self._all("Term", "Active = true")
+            if term.get("DueDays") is not None
+        }
+        return [
+            _customer_from(row, terms, last.get(str(row["Id"])))
+            for row in self._all("Customer", "Active = true")
+        ]
 
     def _item(self, line: BillLine) -> str:
         """Match by the saved ID, then by product code. Never guess by name."""
@@ -345,6 +376,34 @@ class QuickBooks:
                 applied.append(_payment(payment, cents))
         void = total == 0 and "Voided" in str(invoice.get("PrivateNote", ""))
         return BookState(books_id, total, money.from_api(invoice["Balance"]), void, applied)
+
+
+def _customer_from(
+    row: dict[str, Any], terms: dict[str, int], last_invoice: date | None
+) -> BookCustomer:
+    billing = _address(row.get("BillAddr"))
+    # One box in QuickBooks can hold several addresses, split by commas.
+    emails = str(row.get("PrimaryEmailAddr", {}).get("Address", "")).replace(";", ",").split(",")
+    return BookCustomer(
+        str(row["Id"]),
+        str(row["DisplayName"]),
+        " ".join(str(row[key]) for key in ("GivenName", "FamilyName") if row.get(key)),
+        [email.strip() for email in emails if email.strip()],
+        str((row.get("PrimaryPhone") or row.get("Mobile") or {}).get("FreeFormNumber", "")),
+        billing,
+        _address(row.get("ShipAddr")) or billing,
+        terms.get(str(row.get("SalesTermRef", {}).get("value", ""))),
+        last_invoice,
+    )
+
+
+def _address(found: dict[str, Any] | None) -> str:
+    found = found or {}
+    state = " ".join(
+        str(found[key]) for key in ("CountrySubDivisionCode", "PostalCode") if found.get(key)
+    )
+    lines = [str(found.get(key) or "") for key in ("Line1", "Line2", "Line3", "Line4", "City")]
+    return ", ".join(part.strip() for part in [*lines, state] if part.strip())
 
 
 def _payment(payment: dict[str, Any], cents: int) -> BookPayment:

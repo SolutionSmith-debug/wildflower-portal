@@ -26,6 +26,7 @@ from app.web import (
     assistant,
     core,
     entry,
+    office_bring_in,
     office_money,
     office_orders,
     office_settings,
@@ -116,8 +117,8 @@ def create(settings: config.Config | None = None) -> FastAPI:
 def _add_routes(app: FastAPI, portal: core.Portal) -> None:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # A store asking for an account comes before the pages with a number in their address.
-    parts = (entry, office_settings, office_money, accounts, office_stores, office_orders)
-    for part in (*parts, store_recurring, store):
+    parts = (entry, office_settings, office_money, accounts, office_bring_in, office_stores)
+    for part in (*parts, office_orders, store_recurring, store):
         app.include_router(part.router)
     app.include_router(assistant.router)
     if portal.config.demo:

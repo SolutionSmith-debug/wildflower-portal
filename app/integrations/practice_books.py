@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import json
 import threading
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from app.integrations.books import Bill, BookPayment, BookState, PaymentEntry, Posted
+from app.integrations.books import (
+    Bill,
+    BookCustomer,
+    BookPayment,
+    BookState,
+    PaymentEntry,
+    Posted,
+)
 
 
 class PracticeBooks:
@@ -114,6 +121,20 @@ class PracticeBooks:
                 for books_id in books_ids
                 if books_id in self._data["invoices"]
             ]
+
+    def customers(self, since: date) -> list[BookCustomer]:
+        """Made-up customers: one ready to go, one with gaps, one we have, one long quiet."""
+        recent = since + timedelta(days=300)
+        return [
+            BookCustomer(
+                "C-Clover Corner", "Clover Corner", "Avery",
+                ["avery@clover.example", "bills@clover.example"], "555-0100",
+                "5 Invented Way, Sampletown", "5 Invented Way, Sampletown", 30, recent,
+            ),
+            BookCustomer("C-Thistle Café", "Thistle Café", last_invoice=recent),
+            BookCustomer("C-Marigold Market", "Marigold Market", "Robin", last_invoice=recent),
+            BookCustomer("C-Old Mill Shop", "Old Mill Shop", "Quinn", ["quinn@oldmill.example"]),
+        ]  # fmt: skip
 
     def _state(self, books_id: str, saved: dict[str, Any]) -> BookState:
         payments = [

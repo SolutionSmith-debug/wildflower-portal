@@ -85,6 +85,21 @@ class PaymentEntry:
     paid_on: date
 
 
+@dataclass(frozen=True)
+class BookCustomer:
+    """A customer the books already know. Read only; nothing here is written back."""
+
+    books_id: str
+    name: str
+    contact: str = ""
+    emails: list[str] = field(default_factory=list)
+    phone: str = ""
+    billing_address: str = ""
+    address: str = ""  # where deliveries go
+    terms_days: int | None = None
+    last_invoice: date | None = None
+
+
 class Books(Protocol):
     name: str
 
@@ -99,6 +114,9 @@ class Books(Protocol):
         """Must be safe to repeat, like create_invoice."""
 
     def states(self, books_ids: list[str]) -> list[BookState]: ...
+
+    def customers(self, since: date) -> list[BookCustomer]:
+        """Every active customer, with the date of its last invoice since then, if any."""
 
 
 class NoBooks:
@@ -122,4 +140,7 @@ class NoBooks:
         raise self._off()
 
     def states(self, books_ids: list[str]) -> list[BookState]:
+        raise self._off()
+
+    def customers(self, since: date) -> list[BookCustomer]:
         raise self._off()

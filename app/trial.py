@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import getpass
 import json
+import logging
 import os
 import secrets
 import threading
@@ -111,6 +112,7 @@ def _watch(check: Callable[[], None]) -> None:
 
 
 def run(check: Callable[[], None], *, new_keys: bool = False) -> None:
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # its own words are enough
     link = prepare(FOLDER, keys(FOLDER, ask_again=new_keys))
     print(f"Opening {ADDRESS}. Set up this device if it asks, then choose Settings,")
     print("Connected tools, Connect QuickBooks. The check runs by itself after that.\n")

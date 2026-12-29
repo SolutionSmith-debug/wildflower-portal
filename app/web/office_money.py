@@ -118,6 +118,24 @@ def record(
     return core.go("/office/money", "Payment recorded. The receipt goes out by itself.")
 
 
+@router.post("/money/{invoice_id}/check")
+def check(
+    request: Request, portal: PortalDep, conn: ConnDep, actor: OfficeDep, _form: OfficeForm,
+    invoice_id: int, tasks: BackgroundTasks,
+) -> Response:  # fmt: skip
+    """Ask QuickBooks now, instead of waiting for the timer."""
+    before = invoices.get(conn, actor, invoice_id)
+    if before["books_id"]:
+        try:
+            payments.refresh(conn, portal.tools(conn), [before["books_id"]])
+        except BooksError as error:
+            raise Problem(str(error)) from error
+    core.kick(request, tasks)
+    paid = invoices.get(conn, actor, invoice_id)["balance_cents"] < before["balance_cents"]
+    words = "A payment came in. The receipt goes out by itself." if paid else "Nothing new yet."
+    return core.go(f"/office/money/{invoice_id}", words)
+
+
 @router.post("/money/{invoice_id}/send-anyway")
 def send_anyway(
     request: Request, conn: ConnDep, actor: OfficeDep, _form: OfficeForm, invoice_id: int,

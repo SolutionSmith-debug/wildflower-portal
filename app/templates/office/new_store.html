@@ -1,6 +1,6 @@
 {% extends 'office/base.html' %}
 {% block title %}Add a store{% endblock %}
-{% block content %}{{ m.back('/office/stores', 'Stores') }}<h1 class="t1">Add a store</h1>
+{% block content %}{{ m.back('/office/stores', 'Stores') }}<h1 class="t1">Add a store</h1>{% if can_bring_in %}<div class="stack"><a class="btn wide" href="/office/bring-in">Bring in stores from QuickBooks</a></div>{% endif %}
 <form class="grp pad gap fields" method="post" action="/office/stores/new">{{ m.csrf_field(csrf) }}
 {{ m.field('Store name', 'name', extra='required maxlength="100"') }}{{ m.field('Buyer’s name', 'contact', extra='required maxlength="80"') }}{{ m.field('Buyer’s email', 'email', kind='email', hint='They sign in with it, and invoices go there.', extra='required') }}{{ m.field('Phone', 'phone', kind='tel') }}{{ m.area('Delivery address', 'address', rows=2) }}
 <label class="field"><span>Prices</span><select name="price_list">{% for list in lists %}<option value="{{ list.id }}">{{ list.name }}</option>{% endfor %}</select></label>

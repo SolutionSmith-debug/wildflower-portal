@@ -127,6 +127,14 @@ class Connection:
             raise BooksOff("QuickBooks isn’t connected yet.")
         return row
 
+    def ready(self, conn: db.Conn) -> bool:
+        return self._practice is not None or bool(
+            db.value(
+                conn, "SELECT COUNT(*) FROM books_connection WHERE confirmed AND env = ?",
+                self.config.qbo_env,
+            )
+        )  # fmt: skip
+
     def books(self, conn: db.Conn) -> Books:
         if self._practice:
             return self._practice

@@ -1,0 +1,11 @@
+{% extends 'office/base.html' %}
+{% block title %}Bring in stores{% endblock %}
+{% macro line(one, at) %}<label class="row switch" data-name="{{ one.name | lower }}"><span class="main"><b>{{ one.name }}</b><span>{% if one.last_invoice %}Last invoice {{ one.last_invoice | md }}{% else %}No invoice in the last year{% endif %}{% if not one.emails %}, needs an email{% endif %}{% if not one.address %}, needs an address{% endif %}</span></span><input type="checkbox" name="b{{ at }}" value="{{ one.books_id }}"><i aria-hidden="true"></i></label>{% endmacro %}
+{% block content %}{{ m.back('/office/stores', 'Stores') }}<h1 class="t1">Bring in stores</h1><p class="sub">These customers are in QuickBooks but not here yet. Nothing changes in QuickBooks, and nobody gets an email.</p>
+{% if same %}<h2 class="t2 sec">Already here</h2><div class="grp">{% for one, company_id in same %}<div class="row"><span class="main"><b>{{ one.name }}</b><span>Same name in both places</span></span>{{ m.press('/office/bring-in/tie/' ~ company_id, 'Same store', csrf, 'sm', {'books_id': one.books_id}) }}</div>{% endfor %}</div>{% endif %}
+{% if recent or older %}<form method="post" action="/office/bring-in/check">{{ m.csrf_field(csrf) }}
+{% if (recent | length) + (older | length) > 8 %}<label class="field"><span>Find a store</span><input type="search" data-find></label>{% endif %}
+{% if recent %}<h2 class="t2 sec">Invoiced in the last year</h2><div class="grp">{% for one in recent %}{{ line(one, loop.index0) }}{% endfor %}</div>{% endif %}
+{% if older %}<h2 class="t2 sec">Everyone else</h2><div class="grp">{% for one in older %}{{ line(one, (recent | length) + loop.index0) }}{% endfor %}</div>{% endif %}
+<div class="stack"><button class="btn go wide">Next, check their details</button></div><p class="foot">Pick up to {{ most }} at a time.</p></form>
+{% elif not same %}<p class="note ok">Every QuickBooks customer is already here.</p>{% endif %}{% endblock %}

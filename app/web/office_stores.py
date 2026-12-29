@@ -39,11 +39,11 @@ def listing(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
 
 
 @router.get("/stores/new")
-def new_page(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
+def new_page(request: Request, portal: PortalDep, conn: ConnDep, actor: OfficeDep) -> Response:
     require(actor, "manage")
     return core.page(
         request, "office/new_store.html", tab="stores", lists=_lists(conn),
-        terms=rules.get(conn, "default_terms_days"),
+        terms=rules.get(conn, "default_terms_days"), can_bring_in=portal.connection.ready(conn),
     )  # fmt: skip
 
 
