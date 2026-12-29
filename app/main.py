@@ -18,7 +18,7 @@ from app import clock, config, db
 from app.actors import NotAllowed, NotFound, Problem
 from app.integrations.mail import FolderMail, GraphMail, Mail
 from app.money import BadAmount
-from app.services import autopilot, letters, papers
+from app.services import autopilot
 from app.services.connection import Connection
 from app.services.people import TooMany
 from app.web import (
@@ -30,6 +30,7 @@ from app.web import (
     office_money,
     office_orders,
     office_settings,
+    office_setup,
     office_stores,
     store,
     store_recurring,
@@ -37,6 +38,8 @@ from app.web import (
 
 HERE = Path(__file__).parent
 log = logging.getLogger("portal")
+# It logs every address it calls, and those can hold store names.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 POLICY = (
     "default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self';"
@@ -104,10 +107,7 @@ def create(settings: config.Config | None = None) -> FastAPI:
         lifespan=_lifespan(portal),  # type: ignore[arg-type]
     )  # fmt: skip
     app.state.portal = portal
-    logo = settings.data_dir / "logo.png"
-    papers.use_logo(logo)
-    letters.use_pictures(settings.base_url, settings.data_dir)
-    app.state.logo = logo if logo.is_file() else None
+    core.use_pictures(app)
     _add_routes(app, portal)
     _add_errors(app)
     app.middleware("http")(_guard)
@@ -117,8 +117,8 @@ def create(settings: config.Config | None = None) -> FastAPI:
 def _add_routes(app: FastAPI, portal: core.Portal) -> None:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # A store asking for an account comes before the pages with a number in their address.
-    parts = (entry, office_settings, office_money, accounts, office_bring_in, office_stores)
-    for part in (*parts, office_orders, store_recurring, store):
+    parts = (entry, office_settings, office_setup, office_money, accounts, office_bring_in)
+    for part in (*parts, office_stores, office_orders, store_recurring, store):
         app.include_router(part.router)
     app.include_router(assistant.router)
     if portal.config.demo:

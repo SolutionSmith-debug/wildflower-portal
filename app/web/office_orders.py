@@ -24,6 +24,7 @@ def today(request: Request, conn: ConnDep, actor: OfficeDep) -> Response:
     hour = clock.local_now().hour
     return core.page(
         request, "office/today.html", tab="today", today=clock.today(), day=day,
+        empty=core.is_empty(conn),
         greeting="Good morning" if hour < 12 else "Good afternoon" if hour < 17 else "Good evening",
         needs=reports.needs_you(conn, actor),
         handled=reports.handled(conn) if can(actor, "see_money") else [],

@@ -29,9 +29,17 @@ def load(conn: db.Conn, folder: Path, data_dir: Path) -> str:
         count = _stores(conn, folder / "stores.csv")
         _pictures(conn, folder, data_dir, plan["flavors"])
         for item in plan.get("resources", []):
-            content = (folder / item["file"]).read_bytes()
+            content = _file(folder, item["file"]).read_bytes()
             resources.add(conn, SETUP, data_dir, item["title"], content)
     return f"{len(plan['flavors'])} flavors, {len(plan['price_lists'])} price lists, {count} stores"
+
+
+def _file(folder: Path, name: str) -> Path:
+    """A file the plan names. It has to be in the setup folder itself."""
+    path = (folder / name).resolve()
+    if folder.resolve() not in path.parents:
+        raise Problem(f"{name} isn’t in the setup folder.")
+    return path
 
 
 def _products(conn: db.Conn, plan: dict[str, Any]) -> None:
@@ -121,5 +129,5 @@ def _pictures(conn: db.Conn, folder: Path, data_dir: Path, flavors: list[dict[st
     for flavor in flavors:
         if flavor.get("photo"):
             name = f"{flavor['code'].lower()}{Path(flavor['photo']).suffix}"
-            shutil.copyfile(folder / flavor["photo"], data_dir / "photos" / name)
+            shutil.copyfile(_file(folder, flavor["photo"]), data_dir / "photos" / name)
             conn.execute("UPDATE flavors SET photo = ? WHERE code = ?", (name, flavor["code"]))

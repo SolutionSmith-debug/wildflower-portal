@@ -1,0 +1,5 @@
+{% extends 'office/base.html' %}{% from 'office/settings_nav.html' import nav %}
+{% block title %}Setup and backup{% endblock %}
+{% block content %}{{ nav(view, m) }}
+{% if empty %}<h2 class="t2 sec">Load your products and prices</h2><form class="grp pad fields" method="post" action="/office/settings/files/load" enctype="multipart/form-data">{{ m.csrf_field(csrf) }}{{ m.field('Setup file', 'file', kind='file', hint='One zip file. It works once, while the portal is empty.', extra='accept=".zip" required') }}<button class="btn go wide">Load it</button></form>{% endif %}
+{% if can(actor, 'approve') %}<h2 class="t2 sec">Backup</h2><div class="grp pad"><p>Saves every store, order, price and photo to one file. Keep it somewhere private.</p><div class="stack">{{ m.press('/office/settings/files/backup', 'Download a backup', csrf, 'wide') }}</div></div><p class="foot">The QuickBooks sign-in is locked inside it. The key isn’t in the file.</p>{% endif %}{% endblock %}

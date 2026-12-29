@@ -1,0 +1,30 @@
+# Lets Render set up the portal: one small server with a disk. It holds no keys.
+services:
+  - type: web
+    name: wholesale-portal
+    runtime: docker
+    plan: 0.5c-512mb
+    region: virginia
+    branch: main
+    # A new version goes live only when someone presses Manual Deploy.
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    disk:
+      name: portal-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: WF_SECRET
+        generateValue: true
+      # Render's front door sets this itself and turns away anyone who sends their own.
+      - key: WF_CLIENT_IP_HEADER
+        value: CF-Connecting-IP
+      # Render asks for these three.
+      - key: WF_BASE_URL
+        sync: false
+      - key: WF_FIRST_OWNER
+        sync: false
+      - key: WF_FIRST_OWNER_EMAIL
+        sync: false

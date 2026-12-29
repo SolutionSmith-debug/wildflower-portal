@@ -3,6 +3,7 @@
 {% block width %}wide{% endblock %}
 {% block content %}<div class="hd">{{ m.petals('all', 58) }}<div class="main"><h1 class="t1">{{ greeting }}</h1><p class="sub">{{ today | day }}</p></div>
 {% if can(actor, 'manage') %}<a class="round" href="/office/settings" aria-label="Settings">{{ m.icon('gear') }}</a>{% endif %}</div>
+{% if empty and can(actor, 'manage') %}<div class="stack"><a class="btn go wide" href="/office/settings/files">Load your products and prices</a></div>{% endif %}
 <div class="cols"><section><h2 class="t2 sec">{% if can(actor, 'approve') %}Needs you{% else %}Waiting on the owner{% endif %}{% if needs %} <span class="count">{{ needs | length }}</span>{% endif %}</h2>
 {% if needs %}<div class="grp lift">{% for need in needs %}<div class="row"><span class="main"><b>{{ need.title }}</b><span>{{ need.detail }}</span></span><a class="btn" href="{{ need.link }}" aria-label="{{ need.button }} {{ need.title }}">{{ need.button }}</a></div>{% endfor %}</div>
 {% else %}<p class="note ok">{{ m.icon('tick') }}Nothing is waiting.</p>{% endif %}

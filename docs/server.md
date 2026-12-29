@@ -1,5 +1,22 @@
 # Set up a real server
 
+## On Render
+
+`render.yaml` describes the whole setup: one small server, a disk, and a secret Render makes up itself.
+
+1. In Render, choose New, Blueprint, and pick this repository.
+2. Fill in the three boxes. `WF_BASE_URL` is the address people will use, with `https://`. The other two are the first owner's name and email.
+3. Add the same address under Settings, Custom Domains, and add the DNS record Render shows. Do this before anyone signs in, because a passkey only works on the address it was made on.
+4. Open Logs and find the owner's sign-in link. It works once, for 3 days. Restart the service to get a new one, until someone has used it.
+5. Zip your setup folder, which is shaped like `demo/`. In the portal, choose Load your products and prices.
+6. Once the address works, turn off the Render Subdomain setting.
+
+Add the QuickBooks and Microsoft keys from `.env.example` later, under Environment. A new version goes live only when someone presses Manual Deploy.
+
+Render copies the disk every day and keeps seven days. Also use Settings, Setup and backup, Download a backup, and keep that file somewhere else. Restoring a backup is a command, described below. Copy `WF_SECRET` somewhere safe too.
+
+## On your own server
+
 You need a small server with Docker, and a web address for it. One process is enough, because the portal keeps its data in one SQLite file.
 
 1. Copy `.env.example` to `.env`. Set `WF_BASE_URL` to the `https://` address and `WF_SECRET` to the output of `python -m app.manage new-secret`. Keep a copy of the secret somewhere safe, because the saved QuickBooks sign-in can't be read without it.

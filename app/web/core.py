@@ -9,7 +9,7 @@ from datetime import date, datetime
 from typing import Annotated, Any
 from urllib.parse import quote, unquote
 
-from fastapi import BackgroundTasks, Depends, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.datastructures import FormData
@@ -18,7 +18,7 @@ from app import clock, db, money
 from app.actors import Actor, Problem, can
 from app.config import Config
 from app.integrations.mail import Mail
-from app.services import autopilot, jobs, letters, people, rules
+from app.services import autopilot, jobs, letters, papers, people, rules
 from app.services.connection import Connection
 
 OFFICE_COOKIE, STORE_COOKIE, FLASH_COOKIE = "wf_office", "wf_store", "wf_flash"
@@ -207,6 +207,19 @@ def set_session(request: Request, reply: Response, cookie: str, token: str) -> N
 def kick(request: Request, tasks: BackgroundTasks) -> None:
     """Do queued work right after the page is sent, instead of waiting for the timer."""
     tasks.add_task(portal(request).work)
+
+
+def use_pictures(app: FastAPI) -> None:
+    """Pick up the logo and email pictures, at the start and after they're loaded."""
+    config: Config = app.state.portal.config
+    logo = config.data_dir / "logo.png"
+    papers.use_logo(logo)
+    letters.use_pictures(config.base_url, config.data_dir)
+    app.state.logo = logo if logo.is_file() else None
+
+
+def is_empty(conn: db.Conn) -> bool:
+    return not db.one(conn, "SELECT 1 FROM sizes")
 
 
 def add_filters(templates: Jinja2Templates) -> None:

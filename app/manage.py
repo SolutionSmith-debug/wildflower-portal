@@ -3,22 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import os
 import secrets
 import shutil
-import sqlite3
 import sys
 import zipfile
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 
-from app import clock, config, db, demo, loading, trial
+from app import clock, config, db, demo, loading, saving, serve, trial
 from app.actors import Problem
 from app.integrations.books import Bill, BillLine, BooksError
 from app.services import people
 from app.services.connection import Connection
-
-FOLDERS = ("email", "photos", "resources")
 
 
 def _open(settings: config.Config) -> db.Conn:
@@ -113,36 +110,9 @@ def fill_demo() -> None:
 
 
 def backup(folder: Path) -> Path:
-    """One zip with the database, photos and shared files. Safe while the server runs."""
-    settings = config.load()
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"portal-{datetime.now():%Y%m%d-%H%M%S}.zip"
-    copy = folder / f".{target.stem}.db"
-    source, snapshot = sqlite3.connect(settings.db_path), sqlite3.connect(copy)
-    try:
-        source.backup(snapshot)
-        # A backup copied somewhere else shouldn't carry anyone's way in.
-        snapshot.execute("PRAGMA journal_mode = DELETE")
-        for table in ("sessions", "login_links", "enroll_links", "assistant_tokens", "challenges"):
-            snapshot.execute(f"DELETE FROM {table}")
-        snapshot.commit()
-        snapshot.execute("VACUUM")
-        snapshot.close()
-        with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-            archive.write(copy, "portal.db")
-            for path in _extras(settings.data_dir):
-                archive.write(path, path.relative_to(settings.data_dir).as_posix())
-    finally:
-        source.close()
-        copy.unlink(missing_ok=True)
-    target.chmod(0o600)
+    target = saving.backup(config.load(), folder)
     print(target)
     return target
-
-
-def _extras(data_dir: Path) -> list[Path]:
-    found = [data_dir / "logo.png", *(p for f in FOLDERS for p in (data_dir / f).glob("*"))]
-    return [path for path in found if path.is_file()]
 
 
 def restore(archive: Path) -> None:
@@ -155,7 +125,7 @@ def restore(archive: Path) -> None:
         for name in saved.namelist():
             path = Path(name)
             if name not in {"portal.db", "logo.png"} and (
-                len(path.parts) != 2 or path.parts[0] not in FOLDERS or path.name == ".."
+                len(path.parts) != 2 or path.parts[0] not in saving.FOLDERS or path.name == ".."
             ):
                 raise Problem(f"This isn’t a portal backup: it has {name}.")
         saved.extractall(settings.data_dir)
@@ -190,6 +160,8 @@ def main(words: list[str] | None = None) -> int:
     )
     commands.add_parser("restore", help="load a backup").add_argument("archive", type=Path)
     given = vars(parser.parse_args(words))
+    # In a container, never leave files behind that the running portal can't open.
+    serve.give_up_root(Path(os.environ.get("WF_DATA_DIR", "data")))
     actions: dict[str, Callable[..., object]] = {
         "new-secret": new_secret, "setup": setup, "add-user": add_user, "new-link": new_link,
         "demo": fill_demo, "check-books": check_books, "try-quickbooks": try_quickbooks,
