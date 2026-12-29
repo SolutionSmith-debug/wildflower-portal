@@ -17,7 +17,7 @@ AUTO, ASK, OFF = "auto", "ask", "off"
 AUTOPILOT: dict[str, tuple[str, str, str]] = {
     "approve": (
         "Approve orders",
-        "Only for trusted stores, and only under each store’s limit",
+        "Unless shipping has to be added, or the store is far behind on paying",
         AUTO,
     ),
     "invoice": ("Send the invoice", "When an order is approved. Otherwise you press Send", ASK),
@@ -26,7 +26,7 @@ AUTOPILOT: dict[str, tuple[str, str, str]] = {
     "reminder1": ("First reminder", "A set number of days after the due date", AUTO),
     "reminder2": ("Second reminder", "If the invoice is still unpaid later on", ASK),
     "statement": ("Monthly statements", "On the 1st, to stores with an open balance", OFF),
-    "certificate": ("Certificate requests", "Each January, to stores with last year’s", ASK),
+    "certificate": ("Certificate requests", "Asks new stores for one, and again each January", OFF),
     "delivered": ("Delivery note", "When a stop is ticked off", AUTO),
     "request": ("Account requests", "Emails you when a store asks for an account", AUTO),
     "summary": ("Morning summary", "6 am, to the owner", AUTO),

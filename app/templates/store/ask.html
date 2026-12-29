@@ -7,9 +7,9 @@
 {{ m.field('Your name', 'contact', typed.contact or '', extra='required maxlength="80" autocomplete="name"') }}
 {{ m.field('Email', 'email', typed.email or '', 'email', 'You’ll sign in with it, and invoices go there.', 'required maxlength="200" autocomplete="email"') }}
 {{ m.field('Phone', 'phone', typed.phone or '', 'tel', extra='required maxlength="40" autocomplete="tel"') }}
-{{ m.area('Delivery address', 'address', typed.address or '', rows=2) }}
-{{ m.field('Resale certificate number', 'cert_number', typed.cert_number or '', hint='If you have it handy.', extra='maxlength="40"') }}
-{{ m.field('Certificate year', 'cert_year', typed.cert_year or '', extra='inputmode="numeric" maxlength="4"') }}
+{{ m.area('Delivery address', 'address', typed.address or '', 'We deliver ' ~ business.delivery_area ~ '. We can ship farther.' if business.delivery_area else '', 2) }}
+{% if business.auto_certificate != 'off' %}{{ m.field('Resale certificate number', 'cert_number', typed.cert_number or '', hint='If you have it handy.', extra='maxlength="40"') }}
+{{ m.field('Certificate year', 'cert_year', typed.cert_year or '', extra='inputmode="numeric" maxlength="4"') }}{% endif %}
 {{ m.area('Anything else?', 'message', typed.message or '', rows=2) }}
 <label class="trap" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
 <button class="btn go wide">Send</button><p class="sub">Already have an account? <a href="/store/sign-in">Sign in</a></p></form>{% endblock %}

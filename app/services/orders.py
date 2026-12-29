@@ -201,7 +201,7 @@ def _save_lines(conn: db.Conn, order_id: int, checked: Quote) -> None:
 def get(conn: db.Conn, actor: Actor, order_id: int) -> db.Row:
     row = db.one(
         conn,
-        "SELECT o.*, c.name company, c.terms_days, c.trusted, c.limit_cents, l.name location,"
+        "SELECT o.*, c.name company, c.terms_days, l.name location,"
         " l.address, l.delivery_note, l.method, i.id invoice_id, i.number, i.status bill_status,"
         " i.balance_cents, i.due_on, i.pay_link, i.problem, i.paid_at, i.released_at,"
         " (SELECT r.id FROM recurring_days d JOIN recurring r ON r.id = d.recurring_id"
@@ -313,11 +313,6 @@ def why_not_automatic(conn: db.Conn, order: db.Row) -> str:
         return "Shipping needs to be added first"
     if rules.mode(conn, "approve") != rules.AUTO:
         return "Every order waits for your OK"
-    if not order["trusted"]:
-        return "Not marked as a trusted store"
-    amount = total(conn, order)
-    if amount > order["limit_cents"]:
-        return "It’s over this store’s limit"
     if invoices.days_late(conn, order["company_id"]) >= rules.get(conn, "hold_days_late"):
         return "This store has an invoice that’s long overdue"
     return ""

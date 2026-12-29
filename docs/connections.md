@@ -42,7 +42,7 @@ The made-up products are added to the sandbox company, and the check below runs 
 
 For live use, repeat these steps with production keys and `WF_QBO_ENV=production`. Add `https://your-address/hooks/quickbooks` as a webhook for invoices and payments, and put its verifier token in `WF_QBO_VERIFIER_TOKEN`. Payments then show up in seconds. Without the webhook, the portal checks every ten minutes.
 
-Invoices go out with no sales tax, on the understanding that every store buys for resale. Ask an accountant to confirm that before going live.
+Invoices go out with no sales tax. Make sure that's right for what you sell and where you sell it.
 
 ## Email through Microsoft 365
 

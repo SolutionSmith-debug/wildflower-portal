@@ -14,7 +14,7 @@ from app import clock, config, db, loading, main
 from app.actors import Actor
 from app.integrations.mail import Message
 from app.integrations.practice_books import PracticeBooks
-from app.services import autopilot, catalog, orders, people, stores
+from app.services import autopilot, catalog, orders, people, rules, stores
 from app.services.jobs import Tools
 
 HERE = Path(__file__).parent.parent
@@ -94,6 +94,9 @@ class World:
     def order(self, name: str = "Marigold Market", cart=None, actor=None, **changes) -> int:
         actor = actor or self.buyer(name)
         return orders.place(self.conn, actor, self.request(name, cart, **changes))
+
+    def every_order_waits(self) -> None:
+        rules.save(self.conn, self.owner, {"auto_approve": "ask"})
 
     def approve(self, order_id: int) -> None:
         order = orders.get(self.conn, self.owner, order_id)

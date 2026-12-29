@@ -92,8 +92,7 @@ def _store(conn: db.Conn, lists: dict[str, int], row: dict[str, str]) -> int:
     )  # fmt: skip
     year = {"this": clock.today().year, "last": clock.today().year - 1}
     stores.change(
-        conn, SETUP, company_id, trusted=int(row["trusted"].lower() == "yes"),
-        limit_cents=money.parse(row["limit"]) if row["limit"] else 0,
+        conn, SETUP, company_id,
         cert_number=row["cert_number"], billing_address=row["billing_address"],
         cert_year=(year.get(row["cert_year"]) or int(row["cert_year"])) if row["cert_year"] else None,
     )  # fmt: skip

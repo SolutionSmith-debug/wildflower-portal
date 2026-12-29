@@ -9,7 +9,7 @@ This repository is public, so it holds no real stores, prices or keys. Everythin
 - **Stores** sign in with an emailed link, order by the case, repeat an old order in one tap, and pay online. They see every invoice in one place.
 - **Recurring orders** are ready each time and wait for the store's OK. A store can choose to let them go by themselves instead.
 - **New stores** ask for an account. The owner sets their terms and prices, and nobody can order before that.
-- **The office** gets one list of what needs a person. Orders from trusted stores under a set limit approve themselves.
+- **The office** gets one list of what needs a person. Orders from approved stores go straight through, unless shipping has to be added or the store is far behind on paying.
 - **Billing** waits for the owner to press Send invoice, or goes by itself if the owner turns that on. Each approved order gets one QuickBooks invoice and one email with a Pay button. The receipt goes out once QuickBooks has the payment.
 - **The kitchen and driver** get a bake list in pounds, a look at the next four deliveries, cases to pack, packing slips and a map route.
 - **Prices** come from lists, and any store can have its own.

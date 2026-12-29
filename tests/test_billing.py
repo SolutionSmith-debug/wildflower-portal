@@ -223,7 +223,7 @@ def test_both_reminders_never_go_together(world):
 
 
 def test_statements_and_certificates(world):
-    rules.save(world.conn, world.owner, {"auto_statement": "auto"})
+    rules.save(world.conn, world.owner, {"auto_statement": "auto", "auto_certificate": "ask"})
     world.billed("Poppy Lane Deli")
     daily(world)
     daily(world)

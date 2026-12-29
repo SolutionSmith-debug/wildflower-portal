@@ -29,8 +29,7 @@ class Deal:
 
     price_list_id: int
     terms_days: int
-    trusted: bool = False
-    limit_cents: int = 0
+    method: str = "hand"  # or ship, when it's too far to deliver
 
 
 def checked(ask: Ask) -> Ask:
@@ -115,6 +114,8 @@ def approve(conn: db.Conn, actor: Actor, request_id: int, ask: Ask, deal: Deal) 
     with db.tx(conn):
         _new(conn, actor, request_id)
         ask = checked(ask)
+        if deal.method not in {"hand", "ship"}:
+            raise Problem("Say how orders get there.")
         company_id = stores.add(
             conn,
             actor,
@@ -132,9 +133,9 @@ def approve(conn: db.Conn, actor: Actor, request_id: int, ask: Ask, deal: Deal) 
             company_id,
             cert_number=ask.cert_number,
             cert_year=ask.cert_year,
-            trusted=int(deal.trusted),
-            limit_cents=deal.limit_cents,
         )
+        [place] = stores.locations(conn, actor, company_id)
+        stores.change_location(conn, actor, company_id, place["id"], method=deal.method)
         _handled(conn, request_id, "approved", company_id)
     return company_id
 

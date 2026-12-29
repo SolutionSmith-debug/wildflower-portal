@@ -22,7 +22,7 @@ Python, FastAPI, SQLite, and pages built on the server. The only JavaScript is `
 - **An invoice doesn't exist in QuickBooks until it's sent.** The days to pay start then, too. A store never sees one before that.
 - **A recurring order needs a yes each time,** from the store, for the exact total on screen. If there's no answer by the cutoff, that delivery doesn't go. A store can turn this off, on a page that says what it means. Even then, a higher price or a missing flavor asks first, and the office's own rules still apply.
 - **Asking for an account gives nothing away.** The page answers the same whether or not the address is known, and nobody can sign in until the owner approves.
-- **Only the owner approves, sends and records money.** Autopilot can approve for trusted stores under a limit the owner sets.
+- **Only the owner approves, sends and records money.** The owner's yes to an account covers its orders, so autopilot approves them. It stops for the owner when shipping has to be added, or when the store is far behind on paying. One switch makes every order wait instead.
 - **Mistakes after approval** are fixed by canceling, which voids the invoice, and entering the order again.
 
 ## Choices worth knowing

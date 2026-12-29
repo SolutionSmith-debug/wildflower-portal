@@ -87,23 +87,25 @@ def one(request: Request, conn: ConnDep, actor: OfficeDep, company_id: int) -> R
 
 @router.post("/stores/{company_id}/terms")
 def terms(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) -> Response:
-    limit = core.text(form, "limit")
     stores.change(
         conn, actor, company_id, price_list_id=core.whole(form, "price_list"),
-        terms_days=core.whole(form, "terms"), trusted=int(core.text(form, "trusted") == "1"),
-        limit_cents=money.parse(limit) if limit else 0,
+        terms_days=core.whole(form, "terms"),
     )  # fmt: skip
     return core.go(f"/office/stores/{company_id}", "Saved.")
 
 
 @router.post("/stores/{company_id}/details")
 def details(conn: ConnDep, actor: OfficeDep, form: OfficeForm, company_id: int) -> Response:
+    certificate = {
+        "cert_number": core.text(form, "cert_number")[:40],
+        "cert_year": core.whole(form, "cert_year") if core.text(form, "cert_year") else None,
+    }
     stores.change(
         conn, actor, company_id, name=core.text(form, "name")[:100],
         billing_address=core.text(form, "billing_address")[:500],
-        cert_number=core.text(form, "cert_number")[:40], note=core.text(form, "note")[:1000],
-        cert_year=core.whole(form, "cert_year") if core.text(form, "cert_year") else None,
+        note=core.text(form, "note")[:1000],
         active=int(core.text(form, "active") == "1"),
+        **(certificate if "cert_number" in form else {}),  # the boxes are hidden when it's off
     )  # fmt: skip
     return core.go(f"/office/stores/{company_id}", "Saved.")
 

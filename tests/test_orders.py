@@ -7,7 +7,7 @@ import pytest
 
 from app import db
 from app.actors import Actor, NotAllowed, NotFound, Problem
-from app.services import catalog, orders, reports, rules, stores
+from app.services import catalog, orders, reports, stores
 
 
 def total(world, order_id):
@@ -96,20 +96,17 @@ def test_paused_stores_cannot_order(world):
         world.order()
 
 
-def test_trusted_stores_under_their_limit_are_approved(world):
-    assert status(world, world.order("Marigold Market")) == "approved"
-    assert status(world, world.order("Marigold Market", {"MAPLE-SMALL": 8})) == "submitted"
-    assert status(world, world.order("Poppy Lane Deli")) == "submitted"
+def test_orders_from_approved_stores_go_straight_through(world):
+    for name, cases in (("Marigold Market", 2), ("Poppy Lane Deli", 200), ("Bluebell Café", 8)):
+        assert status(world, world.order(name, {"MAPLE-SMALL": cases})) == "approved"
 
 
 def test_why_an_order_waits(world):
     def reason(order_id):
         return orders.get(world.conn, world.owner, order_id)["wait_reason"]
 
-    assert "trusted" in reason(world.order("Poppy Lane Deli"))
-    assert "limit" in reason(world.order("Marigold Market", {"MAPLE-SMALL": 8}))
     assert "Shipping" in reason(world.order("Sunflower Pantry"))
-    rules.save(world.conn, world.owner, {"auto_approve": "ask"})
+    world.every_order_waits()
     assert "Every order" in reason(world.order("Marigold Market"))
 
 
@@ -123,6 +120,7 @@ def test_long_overdue_stores_wait(world):
 
 @pytest.mark.parametrize("kind", ["staff", "operator", "store", "assistant"])
 def test_only_the_owner_approves(world, kind):
+    world.every_order_waits()
     order_id = world.order("Poppy Lane Deli")
     actor = Actor(kind, "Someone", 9, world.id("Poppy Lane Deli") if kind == "store" else None)
     order = orders.get(world.conn, world.owner, order_id)
@@ -133,6 +131,7 @@ def test_only_the_owner_approves(world, kind):
 
 
 def test_approval_covers_only_what_was_seen(world):
+    world.every_order_waits()
     order_id = world.order("Poppy Lane Deli")
     seen = orders.content_hash(world.conn, orders.get(world.conn, world.owner, order_id))
     changed = world.request("Poppy Lane Deli", {"MAPLE-SMALL": 3})
@@ -162,6 +161,7 @@ def test_approved_orders_are_locked(world):
 
 
 def test_store_can_cancel_while_it_waits(world):
+    world.every_order_waits()
     order_id = world.order("Poppy Lane Deli")
     with pytest.raises(NotFound):
         orders.cancel(world.conn, world.buyer("Marigold Market"), order_id)
@@ -211,6 +211,7 @@ def test_the_next_batch_takes_over(world):
 
 def test_bake_list_counts_pounds(world):
     world.order(cart={"MAPLE-SMALL": 2, "COCOA-LARGE": 1})
+    world.every_order_waits()
     world.order("Poppy Lane Deli", {"MAPLE-SMALL": 3})
     lists = reports.bake(world.conn, date(2027, 3, 5))
     assert dict(lists["approved"]) == {"Maple Crunch": 160, "Cocoa Coconut": 160}
@@ -218,7 +219,7 @@ def test_bake_list_counts_pounds(world):
 
 
 def test_delivering_also_marks_it_packed(world):
-    waiting = world.order("Poppy Lane Deli")
+    waiting = world.order("Sunflower Pantry")
     with pytest.raises(Problem, match="approved"):
         orders.mark(world.conn, world.staff, waiting, "packed", True)
     order_id = world.order()

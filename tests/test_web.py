@@ -39,6 +39,7 @@ def test_every_office_page_opens(world, office):
 
 
 def test_staff_pages(world, helper):
+    world.every_order_waits()
     world.order("Poppy Lane Deli")
     for path in STAFF_ALLOWED:
         assert helper.get(path).status_code == 200, path

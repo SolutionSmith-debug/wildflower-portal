@@ -132,8 +132,6 @@ def change(conn: db.Conn, actor: Actor, company_id: int, **fields: Any) -> None:
         "name",
         "price_list_id",
         "terms_days",
-        "trusted",
-        "limit_cents",
         "billing_address",
         "cert_number",
         "cert_year",
@@ -144,8 +142,6 @@ def change(conn: db.Conn, actor: Actor, company_id: int, **fields: Any) -> None:
         raise Problem("That can’t be changed here.")
     if "terms_days" in fields:
         _terms(fields["terms_days"])
-    if fields.get("trusted") and fields.get("limit_cents", 1) <= 0:
-        raise Problem("Set a dollar limit for a trusted store.")
     if "name" in fields and not fields["name"].strip():
         raise Problem("A store needs a name.")
     with db.tx(conn):

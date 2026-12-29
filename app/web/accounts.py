@@ -110,11 +110,9 @@ def approve(
     require(actor, "approve")
     try:
         with db.tx(conn):
-            limit = core.text(form, "limit")
             deal = accounts.Deal(
                 price_list_id=core.whole(form, "price_list"), terms_days=core.whole(form, "terms"),
-                trusted=core.text(form, "trusted") == "1",
-                limit_cents=money.parse(limit) if limit else 0,
+                method=core.text(form, "method"),
             )  # fmt: skip
             company_id = accounts.approve(conn, actor, request_id, _ask(form), deal)
             save_own_prices(conn, actor, form, company_id)

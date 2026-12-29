@@ -34,6 +34,7 @@ def order_form(world, **changes):
 
 
 def test_an_order_from_entry_to_delivery(world, office, press):
+    world.every_order_waits()
     press("/office/orders/new", **order_form(world, shipping="nope"), expect=422)
     press("/office/orders/new", **order_form(world))
     press("/office/orders/1/change", **order_form(world, shipping="12.50", po_number="PO-1"))
@@ -65,7 +66,7 @@ def test_declining_and_drafts(world, press):
     press("/office/orders/1/accept")
     press("/office/orders/2/decline")
     states = [row["status"] for row in db.rows(world.conn, "SELECT status FROM orders ORDER BY id")]
-    assert states == ["submitted", "declined"]
+    assert states == ["approved", "declined"]
 
 
 def test_recording_a_check_and_reading_its_papers(world, office, press):
@@ -104,7 +105,7 @@ def test_a_new_store_and_its_details(world, press):
     press("/office/stores/new", "/office/stores/new", **form, price_list=2, terms=7)
     shop = world.id("New Shop")
     at = f"/office/stores/{shop}"
-    press(f"{at}/terms", price_list=1, terms=21, trusted="1", limit="250")
+    press(f"{at}/terms", price_list=1, terms=21)
     press(
         f"{at}/details",
         name="New Shop",
@@ -116,12 +117,9 @@ def test_a_new_store_and_its_details(world, press):
     press(f"{at}/locations", name="Annex", address="2 New St", method="hand")
     press(f"{at}/people", name="Lee", email="lee@new.example", can_sign_in="1")
     row = one(world, "SELECT * FROM companies WHERE id = ?", shop)
-    assert (row["terms_days"], row["trusted"], row["limit_cents"], row["cert_year"]) == (
-        21,
-        1,
-        25000,
-        2027,
-    )
+    assert (row["terms_days"], row["cert_year"]) == (21, 2027)
+    press(f"{at}/details", name="New Shop", active="1")  # the certificate boxes were hidden
+    assert one(world, "SELECT cert_number FROM companies WHERE id = ?", shop)["cert_number"] == "C1"
     places = db.rows(world.conn, "SELECT * FROM locations WHERE company_id = ?", shop)
     press(f"{at}/locations/{places[1]['id']}", name="Annex 2", address="3 New St", method="ship")
     press(f"{at}/locations/{places[0]['id']}", remove="1")

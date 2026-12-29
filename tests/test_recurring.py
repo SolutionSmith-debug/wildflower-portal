@@ -98,11 +98,12 @@ def test_the_red_button_lets_it_go_alone_at_the_cutoff(world):
 
 
 def test_going_alone_still_follows_the_office_rules(world):
-    set_up(world, "Poppy Lane Deli", alone=True)  # not a trusted store
+    set_up(world, "Poppy Lane Deli", alone=True)
+    world.every_order_waits()
     world.clock.forward(days=3, hours=8)
     tick(world)
     order = db.one(world.conn, "SELECT * FROM orders")
-    assert (order["status"], order["wait_reason"]) == ("submitted", "Not marked as a trusted store")
+    assert (order["status"], order["wait_reason"]) == ("submitted", "Every order waits for your OK")
 
 
 def test_a_higher_price_or_a_missing_flavor_asks_first(world):

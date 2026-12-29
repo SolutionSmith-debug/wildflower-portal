@@ -15,4 +15,4 @@
 <h2 class="t2 sec">What you ordered</h2>{{ m.order_lines(lines, total, order.shipping_cents) }}
 <p class="foot">{% if order.recurring_id %}From your recurring order, {{ order.recurring_name }}. {% endif %}To {{ order.location }}, {{ order.address }}.{% if order.po_number %} PO {{ order.po_number }}.{% endif %}{% if order.note %} Note: {{ order.note }}{% endif %}</p>
 <div class="stack"><a class="btn wide" href="/store/again/{{ order.id }}">Order it again</a><a class="btn wide" href="/store/recurring/new?order={{ order.id }}">Make it a recurring order</a>
-{% if order.status == 'submitted' %}{{ m.sure('Cancel this order', 'You can place a new one any time.', '/store/orders/' ~ order.id ~ '/cancel', 'Yes, cancel it', csrf) }}{% endif %}</div>{% endblock %}
+{% if order.status == 'submitted' %}{{ m.sure('Cancel this order', 'You can place a new one any time.', '/store/orders/' ~ order.id ~ '/cancel', 'Yes, cancel it', csrf) }}{% endif %}</div>{% if order.status == 'approved' and not order.delivered_at %}<p class="foot">Need to change it? {% if business.phone %}Call {{ business.phone }}{% else %}Please get in touch{% endif %}.</p>{% endif %}{% endblock %}

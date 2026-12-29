@@ -5,14 +5,22 @@ from conftest import Browser
 
 from app import db
 from app.actors import NotAllowed, Problem
-from app.services import accounts, catalog, people, reports, stores
+from app.services import accounts, catalog, people, reports, rules, stores
 
 FORM = {
     "store": "Daisy Corner", "contact": "Quinn", "email": "Quinn@daisy.example",
     "phone": "555-0111", "address": "5 Pretend Place", "cert_number": "T-9", "cert_year": "2027",
     "message": "We’d love <b>maple</b>",
 }  # fmt: skip
-OK = {"price_list": 1, "terms": 14, "c1": "own", "a1": "38.50", "c2": "list", "c3": "hidden"}
+OK = {
+    "method": "hand",
+    "price_list": 1,
+    "terms": 14,
+    "c1": "own",
+    "a1": "38.50",
+    "c2": "list",
+    "c3": "hidden",
+}
 
 
 @pytest.fixture
@@ -48,7 +56,13 @@ def test_from_asking_to_ordering(world, visitor, office):
 def test_a_mistake_while_approving_changes_nothing(world, visitor, office):
     visitor.http.post("/store/ask", data=FORM)
     at = "/office/stores/asked/1"
-    for wrong in ({"a1": ""}, {"a1": "lots"}, {"store": "Marigold Market"}, {"terms": "999"}):
+    for wrong in (
+        {"a1": ""},
+        {"a1": "lots"},
+        {"store": "Marigold Market"},
+        {"terms": "999"},
+        {"method": ""},
+    ):
         reply = office.post(f"{at}/approve", at, **{**FORM, **OK, **wrong})
         assert reply.status_code == 422, wrong
     assert asked(world)[0]["status"] == "new"
@@ -129,3 +143,24 @@ def test_inviting_once_a_day(world, office):
     for _ in range(2):
         office.post(f"{at}/people/{person}/invite", at)
     assert len(world.mail.sent) == 1
+
+
+def test_a_far_away_store_waits_for_shipping(world, visitor, office):
+    rules.save(world.conn, world.owner, {"delivery_area": "Sampletown to Faraway"})
+    assert "Sampletown to Faraway" in visitor.get("/store/ask").text
+    visitor.http.post("/store/ask", data=FORM)
+    at = "/office/stores/asked/1"
+    assert "Sampletown to Faraway" in office.get(at).text
+    office.post(f"{at}/approve", at, **{**FORM, **OK, "method": "ship"})
+    order = world.order("Daisy Corner")
+    row = db.one(world.conn, "SELECT * FROM orders WHERE id = ?", order)
+    assert (row["status"], row["wait_reason"]) == ("submitted", "Shipping needs to be added first")
+
+
+def test_certificates_only_show_when_they_are_used(world, visitor, office):
+    pages = (visitor, "/store/ask"), (office, "/office/stores"), (office, "/office/stores/4")
+    for who, page in pages:
+        assert "ertificate" not in who.get(page).text, page
+    rules.save(world.conn, world.owner, {"auto_certificate": "ask"})
+    for who, page in pages:
+        assert "ertificate" in who.get(page).text, page
