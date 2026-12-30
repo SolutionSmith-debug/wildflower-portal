@@ -60,14 +60,14 @@ def problems(name: str, content: bytes, terms: list[str]) -> list[str]:
     if Path(name.split(" (")[0]).suffix in NOT_TEXT:
         return []
     text = content.decode("utf-8", "replace")
+    # Only a hint of what was found: this output may end up in a public log.
     found = [
-        f"{name}: {what}: {match[:12]}…"
+        f"{name}: {what}: {match[:3]}…"
         for what, pattern in PATTERNS.items()
         for match in re.findall(pattern, text)
         if match not in ALLOWED and not match.endswith("users.noreply.github.com")
     ]
     lower = text.lower()
-    # Never print the private word itself: this output may end up in a public log.
     return found + [
         f"{name}: private term on line {number}"
         for number, term in enumerate(terms, start=1)
