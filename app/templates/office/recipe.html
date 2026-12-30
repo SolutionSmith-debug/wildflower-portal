@@ -1,0 +1,27 @@
+{% extends 'office/base.html' %}
+{% block title %}{{ recipe.name }}{% endblock %}
+{% block width %}wide{% endblock %}
+{% block content %}{{ m.back('/office/recipes', 'Recipes') }}<div class="top"><h1 class="t1">{{ recipe.name }}</h1><a class="btn sm" href="/office/recipes/{{ recipe.id }}/edit">Change</a></div>
+{% if made.missing %}<div class="note wait"><span>The cost can’t be worked out yet.{% for words in made.missing %}<br>{{ words }}.{% endfor %} <a href="/office/ingredients">Go to ingredients</a></span></div>{% endif %}
+{% if made.unchecked %}<div class="note wait"><span>Nobody has checked the price of {{ made.unchecked | join(', ') }} yet. <a href="/office/receipts">Add a receipt</a> or <a href="/office/ingredients">type them in</a>.</span></div>{% endif %}
+<div class="cols"><section>
+<h2 class="t2 sec">{% if batches == 1 %}One batch{% else %}{{ batches }} batches{% endif %}<span class="sub sm">{{ tidy(made.pounds * batches) }} lb</span></h2>
+<div class="grp">{% for line in made.lines %}<div class="row"><span class="main"><b>{{ line.name }}</b><span>{{ rounded(line.amount * batches) }} {{ line.unit }}{% if line.note %}, {% if batches > 1 %}{{ batches }} × {% endif %}{{ line.note }}{% endif %}</span></span><span class="amt">{% if line.cents is none %}<span class="chip wait">No cost</span>{% else %}{{ (line.cents * batches) | cost }}{% endif %}</span></div>{% endfor %}
+<div class="row"><span class="main"><b>Labor</b></span><span class="amt">{{ (made.labor * batches) | cost }}</span></div>
+{% if made.batch is not none %}<div class="row total"><span class="main"><b>Cost to make</b><span>{{ made.pound | cost }} a pound</span></span><span class="amt">{{ (made.batch * batches) | cost }}</span></div>{% endif %}</div>
+<form class="grp pad fields gap" method="get">{{ m.field('How many batches?', 'batches', batches, 'number', extra='min="1" max="' ~ most ~ '" inputmode="numeric" required') }}<input type="hidden" name="keep" value="{{ share }}"><button class="btn wide">Work it out</button></form>
+{% if recipe.note %}<h2 class="t2 sec">Notes</h2><p class="grp pad letter">{{ recipe.note }}</p>{% endif %}
+</section><section>
+{% if sizes %}<h2 class="t2 sec">What each size costs</h2>
+{% for size in sizes %}<div class="grp{% if not loop.first %} gap{% endif %}"><div class="row head"><span class="main"><b>{{ size.name }}</b><span>A batch fills {{ size.batch_makes }}</span></span><span class="amt">{{ size.bag | cost }}<small>each</small></span></div>
+{% if size.units > 1 %}<div class="row"><span class="main"><b>Case of {{ size.units }}</b></span><span class="amt">{{ size.case | cost }}</span></div>{% endif %}
+{% if not size.packed %}<div class="row"><span class="main"><span>Bags, labels and boxes aren’t counted yet. <a href="/office/packaging">Add them</a></span></span></div>{% endif %}
+{% for sale in size.sales %}<div class="row"><span class="main"><b>{{ sale.list_name }}</b><span>Sells for {{ sale.cents | money }}{% if size.units > 1 %} a case{% endif %}</span></span><span class="amt{% if sale.keep <= 0 %} red{% endif %}">{% if sale.keep < 0 %}Lose {{ -sale.keep | money }}{% else %}Keep {{ sale.keep | money }}{% endif %}<small>{{ sale.percent }}%</small></span></div>{% endfor %}</div>{% endfor %}
+<h2 class="t2 sec" id="try">Try a price</h2>
+<form class="grp pad fields" method="get" action="#try"><input type="hidden" name="batches" value="{{ batches }}"><input type="hidden" name="keep" value="{{ share }}"><label class="field"><span>Size</span><select name="size">{% for size in sizes %}<option value="{{ size.id }}" {% if picked and picked.id == size.id %}selected{% endif %}>{{ size.name }}</option>{% endfor %}</select></label>{{ m.field('Price for one', 'price', price, extra='inputmode="decimal" placeholder="0.00" required') }}<button class="btn wide">See what’s left</button>
+{% if tried %}<p class="note {{ 'ok' if tried.keep > 0 else 'late' }}" role="status">{% if tried.keep < 0 %}You’d lose {{ -tried.keep | money }} on each one.{% else %}You’d keep {{ tried.keep | money }} on each one. That’s {{ tried.percent }}% of the price.{% endif %}</p>{% endif %}</form>
+<h2 class="t2 sec" id="goal">Find a price</h2>
+<form class="grp" method="get" action="#goal"><input type="hidden" name="batches" value="{{ batches }}"><div class="pad fields">{{ m.field('How much of the price do you want to keep?', 'keep', share, 'number', 'A percent, such as 40.', 'min="1" max="95" inputmode="numeric" required') }}<button class="btn wide">Find the price</button></div>
+{% for size, price in goals %}<div class="row"><span class="main"><b>{{ size.name }}</b><span>To keep {{ share }}%</span></span><span class="amt">{{ price | money }}<small>{{ 'a case' if size.units > 1 else 'each' }}</small></span></div>{% endfor %}</form>{% endif %}
+</section></div>
+<div class="stack">{{ m.sure('Remove this recipe', 'The recipe goes away for good. Ingredient prices stay.', '/office/recipes/' ~ recipe.id ~ '/remove', 'Yes, remove it', csrf) }}</div>{% endblock %}

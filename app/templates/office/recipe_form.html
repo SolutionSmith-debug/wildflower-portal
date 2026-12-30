@@ -1,0 +1,14 @@
+{% extends 'office/base.html' %}{% from 'office/recipes_nav.html' import names, unit_box %}
+{% block title %}{{ 'Change' if recipe_id else 'Add' }} a recipe{% endblock %}
+{% block content %}{% set at = '/office/recipes/' ~ recipe_id if recipe_id else '/office/recipes' %}{{ m.back(at, 'Back') }}<h1 class="t1">{{ 'Change this recipe' if recipe_id else 'Add a recipe' }}</h1>
+<form method="post" action="{{ '/office/recipes/' ~ recipe_id ~ '/edit' if recipe_id else '/office/recipes/new' }}">{{ m.csrf_field(csrf) }}{{ names('names', known) }}
+<div class="grp pad fields gap">{{ m.field('Name', 'name', draft.name or '', extra='required maxlength="80"') }}
+<label class="field"><span>Flavor stores order</span><select name="flavor"><option value="">None yet</option>{% for flavor in flavors %}<option value="{{ flavor.id }}" {% if draft.flavor == flavor.id %}selected{% endif %}>{{ flavor.name }}</option>{% endfor %}</select><small>This is how the calculator knows which sizes it’s sold in.</small></label>
+{{ m.field('Pounds one batch makes', 'pounds', draft.pounds or '', hint='After baking.', extra='inputmode="decimal" required') }}{{ m.field('Labor for one batch', 'labor', draft.labor, hint='In dollars.', extra='inputmode="decimal"') }}</div>
+<h2 class="t2 sec">Ingredients in one batch</h2><p class="sub under">Leave a line empty to take it out. A new name gets added to your ingredients.</p>
+<div class="grp">{% set shown = [draft.lines | length + 4, 8] | max %}{% for n in range([shown, most] | min) %}{% set line = draft.lines[n] if n < draft.lines | length else {} %}<fieldset class="line"><legend class="skip">Ingredient {{ n + 1 }}</legend>
+<label class="field whole"><span>Ingredient {{ n + 1 }}</span><input name="ing{{ n }}" list="names" autocomplete="off" maxlength="60" value="{{ line.ingredient or '' }}"></label>
+<label class="field"><span>Amount</span><input name="amount{{ n }}" inputmode="decimal" value="{{ line.amount or '' }}"></label>{{ unit_box('unit' ~ n, units, line.unit) }}<label class="field"><span>Note</span><input name="note{{ n }}" maxlength="60" placeholder="2 cups" value="{{ line.note or '' }}"></label></fieldset>{% endfor %}</div>
+<p class="foot">Need more lines? Save, then choose Change again.</p>
+<div class="grp pad gap">{{ m.area('Notes', 'note', draft.note or '', 'How to mix it, oven time, anything else. Optional.', 4) }}</div>
+<div class="stack"><button class="btn go wide">Save recipe</button></div></form>{% endblock %}

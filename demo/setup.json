@@ -18,5 +18,26 @@
     {"name": "Shops", "default": true, "prices": {"SMALL": "41.00", "LARGE": "47.00"}},
     {"name": "Cafés", "prices": {"SMALL": "39.00", "LARGE": "45.00", "BULK": "37.00"}}
   ],
+  "kitchen": {
+    "priced_on": "",
+    "ingredients": [
+      {"name": "Oats", "price": "30.00", "amount": "25", "unit": "lb", "cup_grams": "90"},
+      {"name": "Honey", "price": "20.00", "amount": "5", "unit": "lb", "cup_grams": "340"},
+      {"name": "Maple syrup", "price": "24.00", "amount": "2", "unit": "qt"},
+      {"name": "Peanut butter", "price": "12.00", "amount": "4", "unit": "lb"},
+      {"name": "Coconut", "price": "8.00", "amount": "2", "unit": "lb"},
+      {"name": "Cinnamon"}
+    ],
+    "packaging": {
+      "SMALL": {"bag": "0.12", "labels": "0.10", "box": "1.00"},
+      "LARGE": {"bag": "0.20", "labels": "0.10", "box": "1.00"}
+    },
+    "recipes": [
+      {"name": "Maple Crunch", "flavor": "MAPLE", "pounds": "20", "labor": "18.00", "note": "Bake low and slow. Stir once.",
+       "lines": [["Oats", "15", "lb"], ["Maple syrup", "4", "cup", "1 quart"], ["Coconut", "8", "oz"]]},
+      {"name": "Honey Oat", "flavor": "HONEY", "pounds": "20", "labor": "18.00",
+       "lines": [["Oats", "16", "lb"], ["Honey", "4", "cup"], ["Cinnamon", "4", "tbsp"]]}
+    ]
+  },
   "resources": []
 }

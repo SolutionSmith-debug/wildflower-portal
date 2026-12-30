@@ -1,0 +1,4 @@
+{% macro nav(view, m) %}<div class="top"><h1 class="t1">Recipes</h1><a class="btn sm" href="/office/recipes/new">{{ m.icon('plus') }}Add a recipe</a></div>
+{{ m.tabs2([('recipes','Recipes','/office/recipes'),('receipts','Receipts','/office/receipts'),('ingredients','Ingredients','/office/ingredients'),('packaging','Packaging','/office/packaging')], view) }}{% endmacro %}
+{% macro names(id, known) %}<datalist id="{{ id }}">{% for item in known %}<option value="{{ item.name }}">{% endfor %}</datalist>{% endmacro %}
+{% macro unit_box(name, units, chosen, label='Unit') %}<label class="field"><span>{{ label }}</span><select name="{{ name }}">{% for unit in units %}<option {% if unit == (chosen or 'lb') %}selected{% endif %}>{{ unit }}</option>{% endfor %}</select></label>{% endmacro %}

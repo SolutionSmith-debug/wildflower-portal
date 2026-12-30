@@ -12,6 +12,8 @@ STAFF_REFUSED = [
     "/office/money", "/office/money/sales", "/office/stores/new", "/office/prices",
     "/office/flavors", "/office/resources", "/office/settings", "/office/settings/rules",
     "/office/settings/connections", "/office/settings/team", "/office/activity",
+    "/office/recipes", "/office/recipes/new", "/office/recipes/1", "/office/recipes/1/edit",
+    "/office/ingredients", "/office/packaging", "/office/receipts",
 ]  # fmt: skip
 STAFF_ALLOWED = [
     "/office", "/office/orders", "/office/orders?show=all", "/office/orders/bake",

@@ -11,7 +11,9 @@
 5. Zip your setup folder, which is shaped like `demo/`. In the portal, choose Load your products and prices.
 6. Once the address works, turn off the Render Subdomain setting.
 
-Add the QuickBooks and Microsoft keys from `.env.example` later, under Environment. A new version goes live only when someone presses Manual Deploy.
+Recipes can come in the same file, under `kitchen` in `setup.json`. On a portal that's already set up, save that part as its own `.json` file and load it under Recipes.
+
+Add the QuickBooks, Microsoft and receipt reading keys from `.env.example` later, under Environment. A new version goes live only when someone presses Manual Deploy.
 
 Render copies the disk every day and keeps seven days. Also use Settings, Setup and backup, Download a backup, and keep that file somewhere else. Restoring a backup is a command, described below. Copy `WF_SECRET` somewhere safe too.
 
@@ -41,7 +43,7 @@ If a proxy sits in front, set `WF_CLIENT_IP_HEADER` to the header it puts the vi
 docker compose exec portal python -m app.manage backup /data/backups
 ```
 
-This makes one zip with the database, photos and shared files, and it's safe while the portal runs. Schedule it daily and copy the zip somewhere else. It has customer details in it, so keep it private. The `.env` file isn't included.
+This makes one zip with the database, photos, receipts and shared files, and it's safe while the portal runs. Schedule it daily and copy the zip somewhere else. It has customer details in it, so keep it private. The `.env` file isn't included.
 
 To restore, start with an empty data folder:
 

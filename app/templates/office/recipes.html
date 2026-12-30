@@ -1,0 +1,6 @@
+{% extends 'office/base.html' %}{% from 'office/recipes_nav.html' import nav %}
+{% block title %}Recipes{% endblock %}
+{% block content %}{{ nav(view, m) }}<p class="sub">What each recipe costs to make, at today’s ingredient prices. Only the office can see this.</p>
+{% if found %}<div class="grp gap">{% for recipe, made in found %}<a class="row" href="/office/recipes/{{ recipe.id }}"><span class="main"><b>{{ recipe.name }}</b><span>{% if made.batch is none %}{{ made.missing[0] if made.missing else 'Needs ingredients' }}{% else %}{{ made.batch | cost }} a batch, {{ recipe.makes_pounds }} lb{% endif %}</span></span>{% if made.batch is none %}<span class="chip wait">Not finished</span>{% else %}<span class="amt">{{ made.pound | cost }}<small>a pound</small></span>{% endif %}{{ m.icon('next') }}</a>{% endfor %}</div>
+{% else %}<h2 class="t2 sec">No recipes yet</h2><div class="stack"><a class="btn go wide" href="/office/recipes/new">Add the first one</a></div>
+<h2 class="t2 sec">Have a recipe file?</h2><form class="grp pad fields" method="post" action="/office/recipes/load" enctype="multipart/form-data">{{ m.csrf_field(csrf) }}{{ m.field('Recipe file', 'file', kind='file', hint='It loads every recipe, ingredient price and packaging cost at once.', extra='accept=".json" required') }}<button class="btn wide">Load it</button></form>{% endif %}{% endblock %}

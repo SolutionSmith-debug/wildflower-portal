@@ -81,6 +81,16 @@ This needs a mailbox that Microsoft 365 hosts. Using the Outlook app isn't enoug
 
 If Microsoft doesn't answer while an email is being sent, the portal won't send it again by itself, because it may have gone out. It asks a person to check Sent mail first.
 
+## Reading receipts
+
+Photos of shop receipts can be read by Claude, Anthropic's AI. Without a key everything still works, and the prices are typed in beside the picture.
+
+1. Make an account and a key at [platform.claude.com](https://platform.claude.com). It's paid by use, so set a monthly limit there.
+2. Put the key in `WF_CLAUDE_KEY` on the server. Never put it in a chat, an issue or a commit.
+3. Add a receipt under Recipes, Receipts, and check what it read against the picture.
+
+The picture and the list of ingredient names are sent to Anthropic, and nothing else. Hidden details in a photo, such as where it was taken, are removed first. PDFs go as they are.
+
 ## AI assistant
 
 It's off until the owner turns it on under Settings, Connected tools. Then add a custom connector in Claude with the address shown there. The owner approves the connection in the portal. Turning it off signs every assistant out at once.

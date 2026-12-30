@@ -1,0 +1,5 @@
+{% extends 'office/base.html' %}{% from 'office/recipes_nav.html' import nav %}
+{% block title %}Packaging{% endblock %}
+{% block content %}{{ nav(view, m) }}<p class="sub">What the bag, its labels and the shipping box cost. Every recipe uses these.</p>
+{% for size in sizes %}<form class="grp gap" method="post" action="/office/packaging/{{ size.id }}">{{ m.csrf_field(csrf) }}<div class="row head"><h2 class="t2 main">{{ size.name }}</h2>{% if size.bag_cents is none %}<span class="chip wait">Not filled in</span>{% endif %}</div>
+<div class="pad fields"><div class="three">{% for words, name, cents in [('One bag', 'bag', size.bag_cents), ('Its labels', 'labels', size.label_cents), ('Case box', 'box', size.box_cents)] %}{{ m.field(words, name, cents | plain if cents is not none else '', extra='inputmode="decimal" placeholder="0.00"') }}{% endfor %}</div><button class="btn go wide">Save {{ size.name | lower }}</button></div></form>{% endfor %}{% endblock %}

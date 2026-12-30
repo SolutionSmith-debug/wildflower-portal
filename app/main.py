@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app import clock, config, db
 from app.actors import NotAllowed, NotFound, Problem
 from app.integrations.mail import FolderMail, GraphMail, Mail
+from app.integrations.receipt_reader import ClaudeReader, NoReader, PracticeReader, Reader
 from app.money import BadAmount
 from app.services import autopilot
 from app.services.connection import Connection
@@ -29,6 +30,7 @@ from app.web import (
     office_bring_in,
     office_money,
     office_orders,
+    office_recipes,
     office_settings,
     office_setup,
     office_stores,
@@ -55,6 +57,12 @@ def _mail(settings: config.Config) -> Mail:
             settings.graph_tenant, settings.graph_client_id, settings.graph_client_secret
         )
     return FolderMail(settings.data_dir / "sent-mail")
+
+
+def _reader(settings: config.Config) -> Reader:
+    if settings.demo:
+        return PracticeReader()
+    return ClaudeReader(settings.claude_key) if settings.claude_key else NoReader()
 
 
 def _timer(portal: core.Portal, stop: threading.Event) -> None:
@@ -101,7 +109,9 @@ def create(settings: config.Config | None = None) -> FastAPI:
     conn.close()
     templates = Jinja2Templates(HERE / "templates")
     core.add_filters(templates)
-    portal = core.Portal(settings, Connection(settings), _mail(settings), templates)
+    portal = core.Portal(
+        settings, Connection(settings), _mail(settings), _reader(settings), templates
+    )
     app = FastAPI(
         title="Wholesale portal", docs_url=None, redoc_url=None, openapi_url=None,
         lifespan=_lifespan(portal),  # type: ignore[arg-type]
@@ -117,7 +127,15 @@ def create(settings: config.Config | None = None) -> FastAPI:
 def _add_routes(app: FastAPI, portal: core.Portal) -> None:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # A store asking for an account comes before the pages with a number in their address.
-    parts = (entry, office_settings, office_setup, office_money, accounts, office_bring_in)
+    parts = (
+        entry,
+        office_settings,
+        office_setup,
+        office_money,
+        accounts,
+        office_bring_in,
+        office_recipes,
+    )
     for part in (*parts, office_stores, office_orders, store_recurring, store):
         app.include_router(part.router)
     app.include_router(assistant.router)
