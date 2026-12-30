@@ -21,7 +21,7 @@ PATTERNS = {
     "an Intuit key": r"\bAB[A-Za-z0-9]{45,50}\b",
     "a saved token": r"\bgAAAAA[\w-]{60,}|\beyJ[\w-]{20,}\.eyJ[\w-]{20,}",
     "a filled-in secret": r"(?m)^\s*WF_\w*(?:SECRET|TOKEN|CLIENT_ID|TENANT|KEY)=(?!\s*(?:#|$|\$))\S+",
-    "a real email address": r"[\w.+-]+@(?!(?:[\w-]+\.)*example\b|(?:[\w-]+\.)+example\b)[\w-]+\.[a-z]{2,}",
+    "a real email address": r"[\w.+-]+@(?!(?:[\w-]+\.)*example\b|(?:[\w-]+\.)+example\b)(?:[\w-]+\.)+[a-z]{2,}",
     "a private document link": r"claude\.ai/(?:artifact|code|chat|project)s?/|docs\.google\.com/\w",
     "a phone number": r"(?<![\w.-])(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4}(?![\w-])",
 }
