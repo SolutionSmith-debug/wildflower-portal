@@ -18,7 +18,8 @@ from app import clock, db, money
 from app.actors import Actor, Problem, can
 from app.config import Config
 from app.integrations.mail import Mail
-from app.services import autopilot, jobs, letters, papers, people, rules
+from app.integrations.receipt_reader import Reader
+from app.services import autopilot, costing, jobs, letters, papers, people, rules
 from app.services.connection import Connection
 
 OFFICE_COOKIE, STORE_COOKIE, FLASH_COOKIE = "wf_office", "wf_store", "wf_flash"
@@ -31,6 +32,7 @@ class Portal:
     config: Config
     connection: Connection
     mail: Mail
+    reader: Reader
     templates: Jinja2Templates
 
     def tools(self, conn: db.Conn) -> jobs.Tools:
@@ -234,6 +236,7 @@ def add_filters(templates: Jinja2Templates) -> None:
 
     templates.env.filters.update(
         money=money.show,
+        cost=lambda cents: money.show(costing.cents(cents)),
         short=money.short,
         plain=money.plain,
         when=when,

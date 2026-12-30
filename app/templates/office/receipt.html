@@ -1,0 +1,16 @@
+{% extends 'office/base.html' %}{% from 'office/recipes_nav.html' import names, unit_box %}
+{% block title %}Receipt{% endblock %}
+{% block width %}wide{% endblock %}
+{% block content %}{% set at = '/office/receipts/' ~ receipt.id %}{% set done = receipt.state == 'done' %}{{ m.back('/office/receipts', 'Receipts') }}<h1 class="t1">{{ (receipt.shop or 'Receipt') if done else 'Check this receipt' }}</h1>
+{% if done %}<p class="sub">{{ receipt.bought_on | day }}</p>{% elif receipt.problem %}<p class="note wait">{{ receipt.problem }}</p>{% else %}<p class="sub">Prices change only when you press Save.</p>{% endif %}
+<div class="cols"><section>{% if receipt.mime == 'application/pdf' %}<div class="stack"><a class="btn wide" href="{{ at }}/file" target="_blank">Open the receipt</a></div>{% else %}<a class="shot gap" href="{{ at }}/file" target="_blank"><img src="{{ at }}/file" alt="The receipt. Opens full size."></a>{% endif %}
+{% if not done and reads and not typed.lines %}<div class="stack">{{ m.press(at ~ '/read', 'Try reading it again', csrf, 'wide') }}</div>{% endif %}</section><section>
+{% if done %}<h2 class="t2 sec">What was on it</h2><div class="grp">{% for line in typed.lines %}<div class="row"><span class="main"><b>{{ line.ingredient or line.label }}</b><span>{% if line.ingredient %}${{ line.price | replace('$', '') }} for {{ line.amount }} {{ line.unit }}{% if line.label %}, {{ line.label }}{% endif %}{% else %}Not an ingredient{% endif %}</span></span>{% if line.outcome %}<span class="amt"><small>{{ line.outcome }}</small></span>{% endif %}</div>{% endfor %}</div>
+{% else %}<form method="post" action="{{ at }}">{{ m.csrf_field(csrf) }}{{ names('names', known) }}<div class="grp pad fields gap">{{ m.field('Shop', 'shop', typed.shop, extra='maxlength="80"') }}{{ m.field('Date on the receipt', 'bought_on', typed.bought_on, 'date', extra='required max="' ~ today ~ '"') }}</div>
+<h2 class="t2 sec">What was bought</h2><p class="sub under">Leave the ingredient empty for anything that isn’t one. The price is for one pack.</p>
+<div class="grp">{% set count = typed.lines | length %}{% for n in range([count + (3 if count else 6), most] | min) %}{% set line = typed.lines[n] if n < count else {} %}<fieldset class="line"><legend class="skip">Line {{ n + 1 }}</legend>
+{% if line.label %}<p class="whole sub sm">{{ line.label }}</p>{% endif %}<input type="hidden" name="label{{ n }}" value="{{ line.label or '' }}"><label class="field whole"><span>Ingredient</span><input name="ing{{ n }}" list="names" autocomplete="off" maxlength="60" value="{{ line.ingredient or '' }}"></label>
+<label class="field"><span>Price</span><input name="price{{ n }}" inputmode="decimal" value="{{ line.price or '' }}"></label><label class="field"><span>Pack size</span><input name="amount{{ n }}" inputmode="decimal" value="{{ line.amount or '' }}"></label>{{ unit_box('unit' ~ n, units, line.unit) }}</fieldset>{% endfor %}</div>
+<div class="stack"><button class="btn go wide">Save and update prices</button></div></form>{% endif %}
+</section></div>
+<div class="stack">{{ m.sure('Remove this receipt', 'The picture goes away for good. Prices that came from it stay.', at ~ '/remove', 'Yes, remove it', csrf) }}</div>{% endblock %}

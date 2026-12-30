@@ -13,6 +13,8 @@ dependencies = [
   "webauthn>=3.1,<4",         # passkeys
   "cryptography>=51",         # encrypts saved QuickBooks tokens
   "segno>=1.6,<2",            # reorder code on packing slips
+  "anthropic>=2.25,<3",       # reads photographed receipts
+  "pillow>=12",               # shrinks receipt photos
   "mcp>=2.4,<3",              # optional AI assistant connection
   "tzdata",                   # time zones on slim servers
 ]

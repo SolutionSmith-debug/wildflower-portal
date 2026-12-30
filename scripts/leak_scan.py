@@ -20,8 +20,8 @@ PATTERNS = {
     "a Google key": r"\bAIza[\w-]{35}\b",
     "an Intuit key": r"\bAB[A-Za-z0-9]{45,50}\b",
     "a saved token": r"\bgAAAAA[\w-]{60,}|\beyJ[\w-]{20,}\.eyJ[\w-]{20,}",
-    "a filled-in secret": r"(?m)^\s*WF_\w*(?:SECRET|TOKEN|CLIENT_ID|TENANT)=(?!\s*(?:#|$|\$))\S+",
-    "a real email address": r"[\w.+-]+@(?!(?:[\w-]+\.)*example\b|(?:[\w-]+\.)+example\b)[\w-]+\.[a-z]{2,}",
+    "a filled-in secret": r"(?m)^\s*WF_\w*(?:SECRET|TOKEN|CLIENT_ID|TENANT|KEY)=(?!\s*(?:#|$|\$))\S+",
+    "a real email address": r"[\w.+-]+@(?!(?:[\w-]+\.)*example\b|(?:[\w-]+\.)+example\b)(?:[\w-]+\.)+[a-z]{2,}",
     "a private document link": r"claude\.ai/(?:artifact|code|chat|project)s?/|docs\.google\.com/\w",
     "a phone number": r"(?<![\w.-])(?:\(\d{3}\) ?|\d{3}[-.])\d{3}[-.]\d{4}(?![\w-])",
 }
@@ -60,14 +60,14 @@ def problems(name: str, content: bytes, terms: list[str]) -> list[str]:
     if Path(name.split(" (")[0]).suffix in NOT_TEXT:
         return []
     text = content.decode("utf-8", "replace")
+    # Only a hint of what was found: this output may end up in a public log.
     found = [
-        f"{name}: {what}: {match[:12]}…"
+        f"{name}: {what}: {match[:3]}…"
         for what, pattern in PATTERNS.items()
         for match in re.findall(pattern, text)
         if match not in ALLOWED and not match.endswith("users.noreply.github.com")
     ]
     lower = text.lower()
-    # Never print the private word itself: this output may end up in a public log.
     return found + [
         f"{name}: private term on line {number}"
         for number, term in enumerate(terms, start=1)

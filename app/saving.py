@@ -13,7 +13,7 @@ from app import db, loading
 from app.actors import Actor, Problem, require
 from app.config import Config
 
-FOLDERS = ("email", "photos", "resources")
+FOLDERS = ("email", "photos", "resources", "receipts")
 SIGN_INS = ("sessions", "login_links", "enroll_links", "assistant_tokens", "challenges")
 MOST_FILES, MOST_BYTES = 200, 40 * 1024 * 1024
 

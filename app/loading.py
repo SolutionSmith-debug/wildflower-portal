@@ -13,7 +13,7 @@ from typing import Any
 
 from app import clock, db, money
 from app.actors import Problem
-from app.services import catalog, resources, rules, stores
+from app.services import catalog, recipes, resources, rules, stores
 from app.services.people import SYSTEM_SETUP as SETUP
 
 
@@ -28,6 +28,8 @@ def load(conn: db.Conn, folder: Path, data_dir: Path) -> str:
         _price_lists(conn, plan["price_lists"])
         count = _stores(conn, folder / "stores.csv")
         _pictures(conn, folder, data_dir, plan["flavors"])
+        if "kitchen" in plan:
+            recipes.load(conn, SETUP, plan["kitchen"])
         for item in plan.get("resources", []):
             content = _file(folder, item["file"]).read_bytes()
             resources.add(conn, SETUP, data_dir, item["title"], content)

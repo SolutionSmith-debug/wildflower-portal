@@ -244,3 +244,10 @@ i.approved{background:var(--purple)}i.yours{background:var(--sun)}i.alone{backgr
 .slip table{margin-top:14px}.slip td{font-size:17px;padding:11px 0}.slip p{margin-top:8px}
 @media print{.tabs,.noprint,.demo,.note{display:none!important}body{background:#fff}.app main{margin:0;padding:0;max-width:none;width:auto}.app main>*{max-width:none}.slip{border-radius:0;padding:0;margin:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* recipes and receipts */
+.three,.line{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.line{border:0;border-top:1px solid var(--line);margin:0;padding:14px;min-width:0}.line:first-child{border-top:0}
+.line legend{padding:0}
+.whole{grid-column:1/-1}
+.shot{display:block}.shot img{width:100%;max-height:70vh;object-fit:contain;object-position:top;border-radius:20px;background:#fff}

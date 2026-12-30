@@ -28,6 +28,7 @@ class Config:
     graph_tenant: str = ""
     graph_client_id: str = ""
     graph_client_secret: str = ""
+    claude_key: str = ""  # reads photographed receipts
     client_ip_header: str = ""
 
     @property
@@ -69,6 +70,7 @@ def load() -> Config:
         graph_tenant=env("WF_GRAPH_TENANT", ""),
         graph_client_id=env("WF_GRAPH_CLIENT_ID", ""),
         graph_client_secret=env("WF_GRAPH_CLIENT_SECRET", ""),
+        claude_key=env("WF_CLAUDE_KEY", ""),
         client_ip_header=env("WF_CLIENT_IP_HEADER", ""),
     )
     check(config)
@@ -84,7 +86,8 @@ def check(config: Config) -> None:
     local = config.host in {"localhost", "127.0.0.1"}
     if not local and not config.secure_cookies:
         raise ConfigError("WF_BASE_URL must start with https:// on a public address.")
-    if config.demo and (not local or config.qbo_env != "off" or config.mail_mode != "file"):
+    connected = config.qbo_env != "off" or config.mail_mode != "file" or config.claude_key
+    if config.demo and (not local or connected):
         raise ConfigError("Demo mode only runs on this computer, with nothing connected.")
     if config.qbo_env not in {"off", "sandbox", "production"}:
         raise ConfigError("WF_QBO_ENV must be off, sandbox or production.")

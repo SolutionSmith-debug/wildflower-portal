@@ -13,6 +13,7 @@ This repository is public, so it holds no real stores, prices or keys. Everythin
 - **Billing** waits for the owner to press Send invoice, or goes by itself if the owner turns that on. Each approved order gets one QuickBooks invoice and one email with a Pay button. The receipt goes out once QuickBooks has the payment.
 - **The kitchen and driver** get a bake list in pounds, a look at the next four deliveries, cases to pack, packing slips and a map route.
 - **Prices** come from lists, and any store can have its own.
+- **Recipes** show what a batch, a bag and a case cost to make, and what's left at each price. A photo of a shop receipt updates the ingredient prices, once someone has checked it.
 - **Seasonal flavors** show up only while a batch is posted, and stop when it's sold out.
 - **An AI assistant** can look things up and write drafts. It's off by default, and it can't send, approve or delete.
 
